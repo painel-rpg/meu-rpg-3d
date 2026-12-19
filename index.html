@@ -3,113 +3,45 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Eclipse de Celestria — Souls 3D</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
-    body { overflow: hidden; background: #07060b; font-family: Georgia, 'Times New Roman', serif; color: #e8e2d5; touch-action: none; }
-    canvas { display: block; width: 100vw; height: 100vh; }
-
-    /* Vinheta e granulação sutil estilo Souls */
-    #vignette {
-      position: fixed; inset: 0; pointer-events: none; z-index: 5;
-      background: radial-gradient(circle at center, transparent 48%, rgba(4, 3, 8, 0.78) 100%);
-    }
-
-    /* HUD Superior Esquerdo: HP / FP / Stamina */
-    #status-hud {
-      position: fixed; top: 14px; left: 14px; width: 230px; z-index: 12;
-      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
-    }
-    .bar-wrap {
-      height: 11px; background: rgba(15, 13, 20, 0.9); border: 1px solid rgba(212, 175, 55, 0.45);
-      box-shadow: 0 2px 10px rgba(0,0,0,0.75); overflow: hidden; position: relative;
-    }
-    .bar-fill { height: 100%; transition: width 0.12s linear; }
-    #hp-bar { width: 100%; background: linear-gradient(90deg, #5c1118, #b91c1c); }
-    #fp-bar { width: 100%; height: 8px; background: linear-gradient(90deg, #1e3a8a, #6d28d9); }
-    #stamina-bar { width: 100%; height: 8px; background: linear-gradient(90deg, #14532d, #22c55e); }
-    .hud-label { font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; color: #c7b999; }
-
-    /* Boss / Guardião do Eclipse */
-    #boss-hud {
-      display: none; position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%);
-      width: min(82vw, 520px); z-index: 12; pointer-events: none; text-align: center;
-    }
-    #boss-name { font-size: 13px; letter-spacing: 2px; text-transform: uppercase; color: #f3d28b; margin-bottom: 4px; text-shadow: 0 2px 8px #000; }
-    #boss-bar-wrap { height: 12px; background: rgba(12, 10, 16, 0.92); border: 1px solid rgba(212, 175, 55, 0.65); }
-    #boss-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #450a0a, #dc2626); }
-
-    /* Lore / Missão */
-    #lore-banner {
-      position: fixed; top: 14px; right: 14px; max-width: 240px; z-index: 12;
-      background: rgba(10, 9, 15, 0.78); border-right: 3px solid #d4af37;
-      padding: 8px 12px; text-align: right; pointer-events: none;
-    }
-    #region-title { font-size: 12px; letter-spacing: 1.5px; color: #e5c158; text-transform: uppercase; }
-    #objective-text { font-size: 12px; color: #cfc6b4; margin-top: 2px; font-style: italic; }
-
-    /* Diálogo */
-    #dialogue-panel {
-      display: none; position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
-      width: min(92vw, 580px); z-index: 30;
-      background: rgba(9, 8, 13, 0.95); border: 1px solid rgba(212, 175, 55, 0.7);
-      padding: 16px 18px; box-shadow: 0 14px 40px rgba(0,0,0,0.9);
-    }
-    #dialogue-speaker { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: #e5c158; margin-bottom: 6px; }
-    #dialogue-line { font-size: 15px; line-height: 1.5; color: #ece5d8; min-height: 44px; }
-    #dialogue-next {
-      margin-top: 12px; width: 100%; padding: 10px; background: #261b12;
-      border: 1px solid #d4af37; color: #f5e6c4; font-family: inherit; letter-spacing: 1.5px; text-transform: uppercase;
-    }
-
-    /* Controles Touch */
-    #stick-area {
-      position: fixed; left: 22px; bottom: 24px; width: 118px; height: 118px;
-      border-radius: 50%; border: 1px solid rgba(212, 175, 55, 0.35);
-      background: radial-gradient(circle, rgba(255,255,255,0.04), rgba(0,0,0,0.45)); z-index: 20;
-    }
-    #stick-knob {
-      position: absolute; left: 36px; top: 36px; width: 46px; height: 46px; border-radius: 50%;
-      background: rgba(212, 175, 55, 0.45); border: 1px solid #f3d28b; pointer-events: none;
-    }
-
-    #combat-pad {
-      position: fixed; right: 20px; bottom: 22px; z-index: 20;
-      display: grid; grid-template-columns: repeat(2, 62px); gap: 10px;
-    }
-    .souls-btn {
-      width: 62px; height: 62px; border-radius: 50%;
-      background: rgba(12, 10, 16, 0.82); border: 1px solid rgba(212, 175, 55, 0.55);
-      color: #efe5cf; font-family: inherit; font-size: 10px; letter-spacing: 1px; text-transform: uppercase;
-      display: flex; align-items: center; justify-content: center; text-align: center;
-    }
-    .souls-btn:active { transform: scale(0.92); background: rgba(153, 27, 27, 0.55); }
-    #btn-lock.active { border-color: #f87171; box-shadow: 0 0 14px rgba(248, 113, 113, 0.7); color: #fca5a5; }
-    #btn-action { display: none; grid-column: span 2; width: 100%; height: 40px; border-radius: 4px; background: rgba(120, 53, 15, 0.85); }
-  </style>
+  <title>Morvathis: Eclipse de Celestria</title>
+  <link rel="stylesheet" href="./styles/souls-hud.css" />
 </head>
 <body>
   <div id="vignette"></div>
 
+  <!-- Tela de Título e Escolha de Personagem -->
+  <section id="title-screen">
+    <h1>Eclipse de Celestria</h1>
+    <p>Sob o véu partido de Morvathis, a luz da criadora Celestria Starlight vacila diante da Sombra.</p>
+    <div class="char-grid" id="char-selector"></div>
+    <button id="btn-start-game">Despertar nas Cinzas</button>
+  </section>
+
+  <!-- HUD Principal -->
   <div id="status-hud">
-    <div class="hud-label">Vandaya · Cinzas de Celestria</div>
+    <div class="hud-header">
+      <span id="hud-char-name">Vandaya</span>
+      <span id="hud-flasks">Frasco: 3</span>
+    </div>
     <div class="bar-wrap"><div id="hp-bar" class="bar-fill"></div></div>
     <div class="bar-wrap"><div id="fp-bar" class="bar-fill"></div></div>
     <div class="bar-wrap"><div id="stamina-bar" class="bar-fill"></div></div>
   </div>
 
   <div id="lore-banner">
-    <div id="region-title">Costa das Cinzas</div>
-    <div id="objective-text">Acenda a Graça ou enfrente o Cavaleiro do Eclipse.</div>
+    <div id="region-title">Barok — Campos de Cinza</div>
+    <div id="objective-text">Acenda a Graça ou enfrente o guardião do selo.</div>
   </div>
 
+  <div id="souls-counter">Fragmentos Estelares: <span id="fragments-value">0</span></div>
+
   <div id="boss-hud">
-    <div id="boss-name">Cavaleiro do Eclipse — Servo de Morvathis</div>
+    <div id="boss-name">Guardião</div>
     <div id="boss-bar-wrap"><div id="boss-bar"></div></div>
   </div>
 
   <div id="dialogue-panel">
-    <div id="dialogue-speaker">Zimmer, o Escriba</div>
+    <div id="dialogue-speaker">Zimmer</div>
     <div id="dialogue-line">...</div>
     <button id="dialogue-next">Prosseguir</button>
   </div>
@@ -118,468 +50,17 @@
 
   <div id="combat-pad">
     <button class="souls-btn" id="btn-lock">Lock-On</button>
-    <button class="souls-btn" id="btn-roll">Roll</button>
+    <button class="souls-btn" id="btn-magic">Magia</button>
+    <button class="souls-btn" id="btn-flask">Frasco</button>
     <button class="souls-btn" id="btn-light">Corte</button>
     <button class="souls-btn" id="btn-heavy">Pesado</button>
+    <button class="souls-btn" id="btn-roll">Roll</button>
     <button class="souls-btn" id="btn-action">Interagir</button>
   </div>
 
   <script type="importmap">
     { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
   </script>
-  <script type="module">
-    import * as THREE from 'three';
-
-    // --- CENA & ATMOSFERA ECLIPSE ---
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0b0812);
-    scene.fog = new THREE.FogExp2(0x0d0a16, 0.022);
-
-    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 260);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
-    document.body.appendChild(renderer.domElement);
-
-    // Luzes dramáticas (Eclipse dourado + névoa violeta)
-    scene.add(new THREE.HemisphereLight(0x5b4b7a, 0x141118, 0.75));
-    const moonLight = new THREE.DirectionalLight(0xf3d28b, 2.2);
-    moonLight.position.set(-22, 34, -28);
-    moonLight.castShadow = true;
-    moonLight.shadow.mapSize.set(1024, 1024);
-    scene.add(moonLight);
-
-    // Disco de Eclipse no céu
-    const eclipseGroup = new THREE.Group();
-    const sunRing = new THREE.Mesh(
-      new THREE.RingGeometry(6.8, 7.6, 48),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
-    );
-    const moonCore = new THREE.Mesh(
-      new THREE.CircleGeometry(6.8, 48),
-      new THREE.MeshBasicMaterial({ color: 0x050408, side: THREE.DoubleSide })
-    );
-    eclipseGroup.add(sunRing, moonCore);
-    eclipseGroup.position.set(-38, 42, -95);
-    eclipseGroup.lookAt(0, 0, 0);
-    scene.add(eclipseGroup);
-
-    // --- TERRENO BASÁLTICO & RUÍNAS ---
-    const sea = new THREE.Mesh(
-      new THREE.PlaneGeometry(360, 360),
-      new THREE.MeshStandardMaterial({ color: 0x070b12, roughness: 0.25, metalness: 0.75 })
-    );
-    sea.rotation.x = -Math.PI / 2;
-    sea.position.y = -0.8;
-    scene.add(sea);
-
-    const island = new THREE.Mesh(
-      new THREE.CylinderGeometry(28, 34, 1.4, 36),
-      new THREE.MeshStandardMaterial({ color: 0x1d1b22, roughness: 0.95, metalness: 0.08 })
-    );
-    island.position.y = -0.35;
-    island.receiveShadow = true;
-    scene.add(island);
-
-    // Anel de ruínas ao redor da arena
-    const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2a2730, roughness: 0.92 });
-    const pillars = [];
-    for (let i = 0; i < 14; i++) {
-      const ang = (i / 14) * Math.PI * 2;
-      const r = 21.5;
-      const h = 3.5 + ((i * 19) % 5) * 0.9;
-      const p = new THREE.Mesh(new THREE.BoxGeometry(1.5, h, 1.5), pillarMat);
-      p.position.set(Math.cos(ang) * r, h / 2 - 0.2, Math.sin(ang) * r);
-      p.rotation.y = ang;
-      p.castShadow = true;
-      p.receiveShadow = true;
-      scene.add(p);
-      pillars.push({ x: p.position.x, z: p.position.z, r: 1.2 });
-    }
-
-    // --- CONSTRUTOR DE GUERREIRO ARTICULADO (SEM "Yakult") ---
-    function createWarrior({ armorHex, trimHex, capeHex, bladeHex, scale = 1, hasGreaves = true }) {
-      const root = new THREE.Group();
-      const armorMat = new THREE.MeshStandardMaterial({ color: armorHex, roughness: 0.42, metalness: 0.78 });
-      const trimMat = new THREE.MeshStandardMaterial({ color: trimHex, roughness: 0.35, metalness: 0.88 });
-      const clothMat = new THREE.MeshStandardMaterial({ color: capeHex, roughness: 0.92, side: THREE.DoubleSide });
-
-      // Tronco com peitoral inclinado
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.05, 0.44), armorMat);
-      torso.position.y = 1.35;
-      torso.castShadow = true;
-      root.add(torso);
-
-      // Ombreiras
-      const pauldronGeo = new THREE.BoxGeometry(0.42, 0.32, 0.52);
-      const pL = new THREE.Mesh(pauldronGeo, trimMat);
-      const pR = new THREE.Mesh(pauldronGeo, trimMat);
-      pL.position.set(-0.56, 1.76, 0);
-      pR.position.set(0.56, 1.76, 0);
-      pL.rotation.z = 0.25;
-      pR.rotation.z = -0.25;
-      root.add(pL, pR);
-
-      // Elmo com viseira e crista
-      const helm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.5), armorMat);
-      helm.position.y = 2.18;
-      helm.castShadow = true;
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.09, 0.1), new THREE.MeshBasicMaterial({ color: 0x09070a }));
-      visor.position.set(0, 2.2, 0.23);
-      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.62), trimMat);
-      crest.position.set(0, 2.52, -0.05);
-      root.add(helm, visor, crest);
-
-      // Capa esvoaçante
-      const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 1.35), clothMat);
-      cape.position.set(0, 1.15, -0.26);
-      cape.rotation.x = 0.16;
-      root.add(cape);
-
-      // Pernas articuladas
-      const legGeo = new THREE.BoxGeometry(0.28, 0.88, 0.32);
-      const legL = new THREE.Mesh(legGeo, hasGreaves ? armorMat : clothMat);
-      const legR = new THREE.Mesh(legGeo, hasGreaves ? armorMat : clothMat);
-      legL.position.set(-0.21, 0.44, 0);
-      legR.position.set(0.21, 0.44, 0);
-      legL.castShadow = true;
-      legR.castShadow = true;
-      root.add(legL, legR);
-
-      // Braço & Espada Grande (pivô no ombro para golpear)
-      const weaponPivot = new THREE.Group();
-      weaponPivot.position.set(0.54, 1.65, 0.05);
-
-      const guard = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.16), trimMat);
-      const blade = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, 1.95, 0.04),
-        new THREE.MeshStandardMaterial({ color: bladeHex, roughness: 0.22, metalness: 0.94, emissive: 0x1a0b2e, emissiveIntensity: 0.25 })
-      );
-      blade.position.y = 1.02;
-      blade.castShadow = true;
-      weaponPivot.add(guard, blade);
-      weaponPivot.rotation.x = 0.55;
-      root.add(weaponPivot);
-
-      root.scale.setScalar(scale);
-      return { root, legL, legR, cape, weaponPivot };
-    }
-
-    // --- PERSONAGEM (VANDAYA) ---
-    const playerRig = createWarrior({
-      armorHex: 0x3b3842, trimHex: 0xd4af37, capeHex: 0x581c87, bladeHex: 0xcbd5e1, scale: 1
-    });
-    playerRig.root.position.set(0, 0.35, 13);
-    scene.add(playerRig.root);
-
-    // --- GRAÇA / FOGUEIRA DAS CINZAS ---
-    const gracePos = new THREE.Vector3(-5, 0.35, 11);
-    const graceLight = new THREE.PointLight(0xf59e0b, 3.6, 14);
-    graceLight.position.set(gracePos.x, 1.3, gracePos.z);
-    scene.add(graceLight);
-    const swordGrave = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 1.7, 0.14),
-      new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0xb45309, emissiveIntensity: 0.7 })
-    );
-    swordGrave.position.set(gracePos.x, 1.0, gracePos.z);
-    scene.add(swordGrave);
-
-    // --- BOSS: CAVALEIRO DO ECLIPSE ---
-    const bossRig = createWarrior({
-      armorHex: 0x18151e, trimHex: 0x991b1b, capeHex: 0x2a0814, bladeHex: 0x7f1d1d, scale: 1.48
-    });
-    bossRig.root.position.set(0, 0.35, -7);
-    scene.add(bossRig.root);
-
-    // Indicador de Lock-On
-    const lockRing = new THREE.Mesh(
-      new THREE.RingGeometry(0.65, 0.85, 24),
-      new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
-    );
-    lockRing.visible = false;
-    scene.add(lockRing);
-
-    // --- ESTADO DE COMBATE & RPG ---
-    const state = {
-      hp: 100, maxHp: 100,
-      fp: 100, maxFp: 100,
-      stamina: 100, maxStamina: 100,
-      bossHp: 320, bossMaxHp: 320,
-      lockedOn: false,
-      attackTimer: 0, attackType: 'none', attackHitApplied: false,
-      rollTimer: 0, rollDir: new THREE.Vector3(),
-      invulnTimer: 0,
-      bossCooldown: 1.4,
-      dialogueActive: false,
-      graceLit: false
-    };
-
-    const el = {
-      hp: document.getElementById('hp-bar'),
-      fp: document.getElementById('fp-bar'),
-      stamina: document.getElementById('stamina-bar'),
-      bossHud: document.getElementById('boss-hud'),
-      bossBar: document.getElementById('boss-bar'),
-      obj: document.getElementById('objective-text'),
-      btnAction: document.getElementById('btn-action'),
-      btnLock: document.getElementById('btn-lock'),
-      dlg: document.getElementById('dialogue-panel'),
-      dlgSpeaker: document.getElementById('dialogue-speaker'),
-      dlgLine: document.getElementById('dialogue-line'),
-      dlgNext: document.getElementById('dialogue-next')
-    };
-
-    function openDialogue(speaker, lines) {
-      state.dialogueActive = true;
-      const queue = [...lines];
-      el.dlgSpeaker.textContent = speaker;
-      el.dlgLine.textContent = queue.shift();
-      el.dlg.style.display = 'block';
-      el.dlgNext.onclick = () => {
-        if (queue.length) el.dlgLine.textContent = queue.shift();
-        else { el.dlg.style.display = 'none'; state.dialogueActive = false; }
-      };
-    }
-
-    // --- CONTROLES TOUCH ---
-    let move = { x: 0, y: 0 }, stickId = null, camId = null, lastX = 0, lastY = 0;
-    let camYaw = 0, camPitch = 0.34;
-    const stickArea = document.getElementById('stick-area');
-    const stickKnob = document.getElementById('stick-knob');
-
-    stickArea.addEventListener('touchstart', e => {
-      e.preventDefault();
-      const t = e.changedTouches[0]; stickId = t.identifier;
-    });
-    stickArea.addEventListener('touchmove', e => {
-      e.preventDefault();
-      for (const t of e.changedTouches) {
-        if (t.identifier !== stickId) continue;
-        const r = stickArea.getBoundingClientRect();
-        let dx = t.clientX - (r.left + r.width / 2);
-        let dy = t.clientY - (r.top + r.height / 2);
-        const dist = Math.hypot(dx, dy), max = 38;
-        if (dist > max) { dx = (dx / dist) * max; dy = (dy / dist) * max; }
-        stickKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-        move = { x: dx / max, y: dy / max };
-      }
-    });
-    const endStick = e => {
-      for (const t of e.changedTouches) if (t.identifier === stickId) {
-        stickId = null; move = { x: 0, y: 0 }; stickKnob.style.transform = 'translate(0,0)';
-      }
-    };
-    stickArea.addEventListener('touchend', endStick);
-    stickArea.addEventListener('touchcancel', endStick);
-
-    renderer.domElement.addEventListener('touchstart', e => {
-      const t = e.changedTouches[0]; camId = t.identifier; lastX = t.clientX; lastY = t.clientY;
-    });
-    renderer.domElement.addEventListener('touchmove', e => {
-      if (state.lockedOn) return;
-      for (const t of e.changedTouches) if (t.identifier === camId) {
-        camYaw -= (t.clientX - lastX) * 0.0065;
-        camPitch = Math.max(0.14, Math.min(0.95, camPitch + (t.clientY - lastY) * 0.0045));
-        lastX = t.clientX; lastY = t.clientY;
-      }
-    });
-
-    el.btnLock.addEventListener('click', () => {
-      if (state.bossHp <= 0) return;
-      state.lockedOn = !state.lockedOn;
-      el.btnLock.classList.toggle('active', state.lockedOn);
-      lockRing.visible = state.lockedOn;
-    });
-
-    function triggerAttack(type) {
-      if (state.dialogueActive || state.attackTimer > 0 || state.rollTimer > 0) return;
-      const cost = type === 'heavy' ? 32 : 18;
-      if (state.stamina < cost) return;
-      state.stamina -= cost;
-      state.attackType = type;
-      state.attackTimer = type === 'heavy' ? 0.65 : 0.36;
-      state.attackHitApplied = false;
-    }
-    document.getElementById('btn-light').addEventListener('click', () => triggerAttack('light'));
-    document.getElementById('btn-heavy').addEventListener('click', () => triggerAttack('heavy'));
-
-    document.getElementById('btn-roll').addEventListener('click', () => {
-      if (state.dialogueActive || state.rollTimer > 0 || state.stamina < 22) return;
-      state.stamina -= 22;
-      state.rollTimer = 0.38;
-      state.invulnTimer = 0.42;
-      const fwd = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
-      const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
-      const dir = new THREE.Vector3().addScaledVector(fwd, move.y).addScaledVector(right, move.x);
-      if (dir.lengthSq() < 0.01) dir.set(Math.sin(playerRig.root.rotation.y), 0, Math.cos(playerRig.root.rotation.y));
-      state.rollDir.copy(dir.normalize());
-    });
-
-    el.btnAction.addEventListener('click', () => {
-      if (playerRig.root.position.distanceTo(gracePos) < 3.4) {
-        state.hp = state.maxHp; state.fp = state.maxFp; state.stamina = state.maxStamina;
-        state.graceLit = true;
-        graceLight.intensity = 6.5;
-        openDialogue('Graça de Celestria', [
-          'As cinzas se acendem sob o céu eclipsado. Suas forças foram restauradas.',
-          'Avance até o Cavaleiro do Eclipse — use Lock-On e Roll antes do corte.'
-        ]);
-      }
-    });
-
-    // --- LOOP PRINCIPAL ---
-    const clock = new THREE.Clock();
-    function loop() {
-      requestAnimationFrame(loop);
-      const dt = Math.min(clock.getDelta(), 0.05);
-      const t = clock.getElapsedTime();
-
-      // Regeneração de stamina
-      if (state.attackTimer <= 0 && state.rollTimer <= 0) {
-        state.stamina = Math.min(state.maxStamina, state.stamina + 24 * dt);
-      }
-      state.invulnTimer = Math.max(0, state.invulnTimer - dt);
-
-      // Movimento / Roll
-      const pPos = playerRig.root.position;
-      let moving = false;
-      if (state.rollTimer > 0) {
-        state.rollTimer -= dt;
-        pPos.addScaledVector(state.rollDir, 15.5 * dt);
-        playerRig.root.rotation.x = (0.38 - state.rollTimer) * 16.5;
-      } else {
-        playerRig.root.rotation.x = 0;
-        if (!state.dialogueActive && (Math.abs(move.x) > 0.05 || Math.abs(move.y) > 0.05)) {
-          moving = true;
-          const fwd = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
-          const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
-          const dir = new THREE.Vector3().addScaledVector(fwd, move.y).addScaledVector(right, move.x).normalize();
-          pPos.addScaledVector(dir, 5.8 * dt);
-          if (!state.lockedOn) playerRig.root.rotation.y = Math.atan2(dir.x, dir.z);
-        }
-      }
-
-      // Limites da arena e pilares
-      const radial = Math.hypot(pPos.x, pPos.z);
-      if (radial > 19.8) { pPos.x *= 19.8 / radial; pPos.z *= 19.8 / radial; }
-      for (const pil of pillars) {
-        const dx = pPos.x - pil.x, dz = pPos.z - pil.z, d = Math.hypot(dx, dz);
-        if (d < pil.r + 0.55 && d > 0.001) {
-          pPos.x = pil.x + (dx / d) * (pil.r + 0.55);
-          pPos.z = pil.z + (dz / d) * (pil.r + 0.55);
-        }
-      }
-
-      // Animação de passos e capa
-      const stride = moving ? Math.sin(t * 11) * 0.55 : 0;
-      playerRig.legL.rotation.x = stride;
-      playerRig.legR.rotation.x = -stride;
-      playerRig.cape.rotation.x = 0.18 + (moving ? 0.35 : Math.sin(t * 2) * 0.05);
-
-      // Ataque do jogador
-      if (state.attackTimer > 0) {
-        state.attackTimer -= dt;
-        const maxT = state.attackType === 'heavy' ? 0.65 : 0.36;
-        const prog = 1 - state.attackTimer / maxT;
-        playerRig.weaponPivot.rotation.x = prog < 0.45 ? 0.9 : -1.5;
-        if (!state.attackHitApplied && prog >= 0.45 && state.bossHp > 0) {
-          state.attackHitApplied = true;
-          const dist = pPos.distanceTo(bossRig.root.position);
-          if (dist < (state.attackType === 'heavy' ? 4.3 : 3.5)) {
-            const dmg = state.attackType === 'heavy' ? 68 : 34;
-            state.bossHp = Math.max(0, state.bossHp - dmg);
-            if (state.bossHp === 0) {
-              bossRig.root.rotation.z = Math.PI / 2;
-              bossRig.root.position.y = 0.5;
-              state.lockedOn = false;
-              lockRing.visible = false;
-              el.bossHud.style.display = 'none';
-              el.obj.textContent = 'O Eclipse recuou. Barok aguarda.';
-            }
-          }
-        }
-        if (state.attackTimer <= 0) {
-          state.attackType = 'none';
-          playerRig.weaponPivot.rotation.x = 0.55;
-        }
-      }
-
-      // IA do Boss
-      if (state.bossHp > 0) {
-        const bPos = bossRig.root.position;
-        const toPlayer = new THREE.Vector3().subVectors(pPos, bPos);
-        const dist = toPlayer.length();
-        if (dist < 17) {
-          el.bossHud.style.display = 'block';
-          bossRig.root.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
-          if (dist > 3.2) {
-            toPlayer.y = 0; toPlayer.normalize();
-            bPos.addScaledVector(toPlayer, 2.7 * dt);
-            bossRig.legL.rotation.x = Math.sin(t * 7) * 0.45;
-            bossRig.legR.rotation.x = -Math.sin(t * 7) * 0.45;
-          } else {
-            state.bossCooldown -= dt;
-            if (state.bossCooldown <= 0) {
-              state.bossCooldown = 1.9;
-              bossRig.weaponPivot.rotation.x = -1.4;
-              if (state.invulnTimer <= 0) {
-                state.hp = Math.max(0, state.hp - 26);
-                if (state.hp === 0) {
-                  state.hp = state.maxHp; state.stamina = state.maxStamina; state.bossHp = state.bossMaxHp;
-                  pPos.copy(gracePos).add(new THREE.Vector3(0, 0, 1.8));
-                  openDialogue('VOCÊ MORREU', ['As cinzas de Celestria o devolveram à Graça.']);
-                }
-              }
-            } else {
-              bossRig.weaponPivot.rotation.x = THREE.MathUtils.lerp(bossRig.weaponPivot.rotation.x, 0.55, 0.12);
-            }
-          }
-        }
-        if (state.lockedOn) {
-          lockRing.position.set(bPos.x, 2.2, bPos.z);
-          lockRing.lookAt(camera.position);
-          const aim = new THREE.Vector3().subVectors(bPos, pPos);
-          playerRig.root.rotation.y = Math.atan2(aim.x, aim.z);
-          camYaw = Math.atan2(pPos.x - bPos.x, pPos.z - bPos.z);
-        }
-      }
-
-      // Proximidade da Graça
-      el.btnAction.style.display = pPos.distanceTo(gracePos) < 3.4 ? 'block' : 'none';
-
-      // Câmera
-      const distCam = state.lockedOn ? 7.6 : 7.0;
-      const targetCam = new THREE.Vector3(
-        pPos.x + Math.sin(camYaw) * distCam * Math.cos(camPitch),
-        pPos.y + 2.1 + Math.sin(camPitch) * distCam,
-        pPos.z + Math.cos(camYaw) * distCam * Math.cos(camPitch)
-      );
-      camera.position.lerp(targetCam, 0.14);
-      const lookTarget = state.lockedOn && state.bossHp > 0
-        ? pPos.clone().lerp(bossRig.root.position, 0.45).add(new THREE.Vector3(0, 1.8, 0))
-        : pPos.clone().add(new THREE.Vector3(0, 1.65, 0));
-      camera.lookAt(lookTarget);
-
-      // HUD
-      el.hp.style.width = `${(state.hp / state.maxHp) * 100}%`;
-      el.fp.style.width = `${(state.fp / state.maxFp) * 100}%`;
-      el.stamina.style.width = `${(state.stamina / state.maxStamina) * 100}%`;
-      el.bossBar.style.width = `${(state.bossHp / state.bossMaxHp) * 100}%`;
-      graceLight.intensity = (state.graceLit ? 6.2 : 3.2) + Math.sin(t * 14) * 0.6;
-
-      renderer.render(scene, camera);
-    }
-
-    window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-    loop();
-  </script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>
