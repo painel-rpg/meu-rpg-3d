@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Crônicas da Ilha - RPG 3D</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+    body { overflow: hidden; background: #090a0f; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #fff; touch-action: none; }
+    #game-canvas { display: block; width: 100vw; height: 100vh; }
+
+    /* HUD Superior - Missão */
+    #quest-box {
+      position: fixed; top: 14px; left: 14px; right: 14px; max-width: 360px;
+      background: rgba(15, 18, 28, 0.82); border: 1px solid rgba(168, 85, 247, 0.5);
+      border-left: 4px solid #a855f7; border-radius: 10px; padding: 10px 14px;
+      backdrop-filter: blur(6px); pointer-events: none; z-index: 10;
+    }
+    #quest-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #c084fc; font-weight: bold; }
+    #quest-text { font-size: 14px; margin-top: 3px; color: #f3f4f6; }
+
+    /* Caixa de Diálogo - Modo História */
+    #dialogue-box {
+      display: none; position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      width: 92%; max-width: 540px; background: rgba(12, 14, 22, 0.94);
+      border: 2px solid #ec4899; border-radius: 14px; padding: 16px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.8); z-index: 30;
+    }
+    #speaker-name { font-size: 13px; font-weight: bold; color: #f472b6; text-transform: uppercase; margin-bottom: 6px; }
+    #dialogue-text { font-size: 15px; line-height: 1.45; color: #e5e7eb; min-height: 44px; }
+    #dialogue-btn {
+      margin-top: 12px; width: 100%; padding: 10px; border: none; border-radius: 8px;
+      background: linear-gradient(90deg, #9333ea, #ec4899); color: white;
+      font-weight: bold; font-size: 14px; cursor: pointer;
+    }
+
+    /* Controles Touch */
+    #joystick-zone {
+      position: fixed; bottom: 28px; left: 24px; width: 120px; height: 120px;
+      border-radius: 50%; background: rgba(255, 255, 255, 0.08);
+      border: 2px solid rgba(255, 255, 255, 0.2); z-index: 20;
+    }
+    #joystick-knob {
+      position: absolute; top: 35px; left: 35px; width: 50px; height: 50px;
+      border-radius: 50%; background: rgba(192, 132, 252, 0.75);
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.8); pointer-events: none;
+    }
+
+    #action-buttons {
+      position: fixed; bottom: 32px; right: 24px; display: flex; flex-direction: column; gap: 12px; z-index: 20;
+    }
+    .btn-touch {
+      width: 64px; height: 64px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.3);
+      background: rgba(20, 24, 36, 0.75); color: #fff; font-weight: bold; font-size: 12px;
+      display: flex; align-items: center; justify-content: center; text-align: center;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+    .btn-touch:active { transform: scale(0.92); background: rgba(236, 72, 153, 0.6); }
+    #btn-interact { border-color: #ec4899; background: rgba(236, 72, 153, 0.28); display: none; }
+
+    #hint-camera {
+      position: fixed; top: 14px; right: 14px; font-size: 11px; color: rgba(255,255,255,0.6);
+      background: rgba(0,0,0,0.4); padding: 5px 9px; border-radius: 6px; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="quest-box">
+    <div id="quest-title">Capítulo 1: O Despertar na Costa</div>
+    <div id="quest-text">Fale com o Guardião perto da fogueira na praia.</div>
+  </div>
+
+  <div id="hint-camera">Arraste a tela para girar a câmera</div>
+
+  <div id="dialogue-box">
+    <div id="speaker-name">Guardião Kael</div>
+    <div id="dialogue-text">...</div>
+    <button id="dialogue-btn">Continuar</button>
+  </div>
+
+  <div id="joystick-zone"><div id="joystick-knob"></div></div>
+
+  <div id="action-buttons">
+    <button class="btn-touch" id="btn-interact">FALAR / USAR</button>
+    <button class="btn-touch" id="btn-jump">PULAR</button>
+  </div>
+
+  <!-- Importando Three.js via CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    // --- 1. CENA, CÂMERA E RENDERIZADOR ---
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x1a162b);
+    scene.fog = new THREE.FogExp2(0x1a162b, 0.014);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 300);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    document.body.appendChild(renderer.domElement);
+
+    // --- 2. ILUMINAÇÃO ---
+    const hemiLight = new THREE.HemisphereLight(0xd8b4fe, 0x1e293b, 1.1);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffedd5, 1.6);
+    dirLight.position.set(25, 40, 20);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(1024, 1024);
+    scene.add(dirLight);
+
+    // --- 3. ILHA INICIAL ---
+    // Oceano
+    const oceanGeo = new THREE.PlaneGeometry(400, 400);
+    const oceanMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.2, metalness: 0.6 });
+    const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+    ocean.rotation.x = -Math.PI / 2;
+    ocean.position.y = -0.4;
+    scene.add(ocean);
+
+    // Praia (Areia)
+    const beachGeo = new THREE.CylinderGeometry(28, 32, 0.8, 32);
+    const beachMat = new THREE.MeshStandardMaterial({ color: 0xd6b88d, roughness: 0.9 });
+    const beach = new THREE.Mesh(beachGeo, beachMat);
+    beach.position.y = -0.1;
+    beach.receiveShadow = true;
+    scene.add(beach);
+
+    // Gramado Central da Ilha
+    const grassGeo = new THREE.CylinderGeometry(21, 24, 0.9, 32);
+    const grassMat = new THREE.MeshStandardMaterial({ color: 0x1e3a2f, roughness: 0.85 });
+    const grass = new THREE.Mesh(grassGeo, grassMat);
+    grass.position.y = 0.05;
+    grass.receiveShadow = true;
+    scene.add(grass);
+
+    // Colina do Altar
+    const hillGeo = new THREE.CylinderGeometry(6, 9, 1.2, 24);
+    const hillMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.8 });
+    const hill = new THREE.Mesh(hillGeo, hillMat);
+    hill.position.set(0, 0.5, -10);
+    hill.receiveShadow = true;
+    scene.add(hill);
+
+    // Árvores Estilizadas
+    const obstacles = [];
+    function createTree(x, z, scale = 1) {
+      const group = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25 * scale, 0.4 * scale, 2.2 * scale, 8),
+        new THREE.MeshStandardMaterial({ color: 0x452719 })
+      );
+      trunk.position.y = 1.1 * scale;
+      trunk.castShadow = true;
+
+      const leaves = new THREE.Mesh(
+        new THREE.ConeGeometry(1.6 * scale, 3.5 * scale, 7),
+        new THREE.MeshStandardMaterial({ color: 0x14532d })
+      );
+      leaves.position.y = 3.2 * scale;
+      leaves.castShadow = true;
+
+      group.add(trunk, leaves);
+      group.position.set(x, 0.4, z);
+      scene.add(group);
+      obstacles.push({ x, z, r: 0.8 * scale });
+    }
+
+    const treeCoords = [
+      [-12, -5, 1.2], [-15, 4, 1.0], [-9, 11, 1.3], [11, 9, 1.1],
+      [15, -3, 1.4], [10, -13, 1.0], [-11, -14, 1.2], [6, 14, 0.9]
+    ];
+    treeCoords.forEach(c => createTree(c[0], c[1], c[2]));
+
+    // --- 4. ELEMENTOS DA HISTÓRIA (NPC E CRISTAL) ---
+    // Fogueira na praia
+    const fireLight = new THREE.PointLight(0xf97316, 4, 12);
+    fireLight.position.set(4, 1.2, 14);
+    scene.add(fireLight);
+
+    const fireMesh = new THREE.Mesh(
+      new THREE.ConeGeometry(0.45, 0.9, 6),
+      new THREE.MeshBasicMaterial({ color: 0xfb923c })
+    );
+    fireMesh.position.set(4, 0.6, 14);
+    scene.add(fireMesh);
+
+    // NPC Guardião Kael
+    const npcGroup = new THREE.Group();
+    const npcBody = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.4, 1.0, 4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x6d28d9 })
+    );
+    npcBody.position.y = 1.1;
+    npcBody.castShadow = true;
+    const npcHead = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 12, 12),
+      new THREE.MeshStandardMaterial({ color: 0xfde68a })
+    );
+    npcHead.position.y = 1.95;
+    npcGroup.add(npcBody, npcHead);
+    npcGroup.position.set(2.2, 0.3, 14.5);
+    scene.add(npcGroup);
+
+    // Cristal do Despertar (no topo da colina)
+    const crystalGeo = new THREE.OctahedronGeometry(0.9, 0);
+    const crystalMat = new THREE.MeshStandardMaterial({
+      color: 0xec4899, emissive: 0x9d174d, emissiveIntensity: 0.8, roughness: 0.1
+    });
+    const crystal = new THREE.Mesh(crystalGeo, crystalMat);
+    crystal.position.set(0, 2.4, -10);
+    scene.add(crystal);
+
+    const crystalLight = new THREE.PointLight(0xec4899, 3, 15);
+    crystalLight.position.set(0, 2.5, -10);
+    scene.add(crystalLight);
+
+    // --- 5. PERSONAGEM DO JOGADOR ---
+    const player = new THREE.Group();
+    const bodyMesh = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.38, 0.95, 4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x0ea5e9 })
+    );
+    bodyMesh.position.y = 0.85;
+    bodyMesh.castShadow = true;
+
+    const headMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.3, 12, 12),
+      new THREE.MeshStandardMaterial({ color: 0xfed7aa })
+    );
+    headMesh.position.y = 1.65;
+
+    // Capa / Detalhe nas costas para ver direção
+    const capeMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.5, 0.8, 0.12),
+      new THREE.MeshStandardMaterial({ color: 0x1e1b4b })
+    );
+    capeMesh.position.set(0, 0.9, -0.35);
+
+    player.add(bodyMesh, headMesh, capeMesh);
+    player.position.set(0, 0.35, 18); // Começa na praia
+    scene.add(player);
+
+    // --- 6. SISTEMA DE HISTÓRIA E MISSÕES ---
+    let questStage = 0; // 0: falar com Kael, 1: ativar cristal, 2: concluído
+    let dialogueQueue = [];
+    let isDialogueOpen = false;
+
+    const dialogueBox = document.getElementById('dialogue-box');
+    const speakerNameEl = document.getElementById('speaker-name');
+    const dialogueTextEl = document.getElementById('dialogue-text');
+    const dialogueBtn = document.getElementById('dialogue-btn');
+    const questTitleEl = document.getElementById('quest-title');
+    const questTextEl = document.getElementById('quest-text');
+    const btnInteract = document.getElementById('btn-interact');
+
+    function startDialogue(speaker, lines, onComplete) {
+      isDialogueOpen = true;
+      speakerNameEl.textContent = speaker;
+      dialogueQueue = [...lines];
+      dialogueBox.style.display = 'block';
+      dialogueTextEl.textContent = dialogueQueue.shift();
+
+      dialogueBtn.onclick = () => {
+        if (dialogueQueue.length > 0) {
+          dialogueTextEl.textContent = dialogueQueue.shift();
+        } else {
+          dialogueBox.style.display = 'none';
+          isDialogueOpen = false;
+          if (onComplete) onComplete();
+        }
+      };
+    }
+
+    // --- 7. CONTROLES MOBILE (JOYSTICK + CÂMERA TOUCH) ---
+    let moveInput = { x: 0, y: 0 };
+    let camYaw = 0;
+    let camPitch = 0.35;
+    let velocityY = 0;
+    let isGrounded = true;
+
+    const joyZone = document.getElementById('joystick-zone');
+    const joyKnob = document.getElementById('joystick-knob');
+    let joyTouchId = null;
+
+    joyZone.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      const touch = e.changedTouches[0];
+      joyTouchId = touch.identifier;
+      updateJoystick(touch);
+    });
+
+    joyZone.addEventListener('touchmove', (e) => {
+      e.preventDefault();
+      for (let t of e.changedTouches) {
+        if (t.identifier === joyTouchId) updateJoystick(t);
+      }
+    });
+
+    const resetJoystick = (e) => {
+      for (let t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          joyTouchId = null;
+          moveInput = { x: 0, y: 0 };
+          joyKnob.style.transform = `translate(0px, 0px)`;
+        }
+      }
+    };
+    joyZone.addEventListener('touchend', resetJoystick);
+    joyZone.addEventListener('touchcancel', resetJoystick);
+
+    function updateJoystick(touch) {
+      const rect = joyZone.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      const maxDist = 40;
+      let dx = touch.clientX - centerX;
+      let dy = touch.clientY - centerY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxDist) {
+        dx = (dx / dist) * maxDist;
+        dy = (dy / dist) * maxDist;
+      }
+      joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+      moveInput.x = dx / maxDist;
+      moveInput.y = dy / maxDist;
+    }
+
+    // Rotação de câmera arrastando na tela
+    let camTouchId = null;
+    let lastCamX = 0, lastCamY = 0;
+
+    renderer.domElement.addEventListener('touchstart', (e) => {
+      const touch = e.changedTouches[0];
+      camTouchId = touch.identifier;
+      lastCamX = touch.clientX;
+      lastCamY = touch.clientY;
+    });
+
+    renderer.domElement.addEventListener('touchmove', (e) => {
+      for (let t of e.changedTouches) {
+        if (t.identifier === camTouchId) {
+          const dx = t.clientX - lastCamX;
+          const dy = t.clientY - lastCamY;
+          camYaw -= dx * 0.007;
+          camPitch = Math.max(0.1, Math.min(1.1, camPitch + dy * 0.005));
+          lastCamX = t.clientX;
+          lastCamY = t.clientY;
+        }
+      }
+    });
+
+    renderer.domElement.addEventListener('touchend', (e) => {
+      for (let t of e.changedTouches) {
+        if (t.identifier === camTouchId) camTouchId = null;
+      }
+    });
+
+    // Botão Pular
+    document.getElementById('btn-jump').addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (isGrounded && !isDialogueOpen) {
+        velocityY = 0.22;
+        isGrounded = false;
+      }
+    });
+
+    // Interação contextual
+    let currentTarget = null;
+    btnInteract.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      if (isDialogueOpen) return;
+
+      if (currentTarget === 'npc') {
+        if (questStage === 0) {
+          startDialogue('Guardião Kael', [
+            'Você finalmente despertou! As marés trouxeram você até a Ilha do Prelúdio.',
+            'Uma sombra antiga está selando o Cristal no topo da colina ao norte.',
+            'Suba até o altar e toque o Cristal do Despertar para liberar seu poder.'
+          ], () => {
+            questStage = 1;
+            questTextEl.textContent = 'Suba a colina ao norte e ative o Cristal do Despertar.';
+          });
+        } else if (questStage === 1) {
+          startDialogue('Guardião Kael', [
+            'O Cristal brilha no alto da colina ao norte. Aproxime-se dele e interaja!'
+          ]);
+        } else {
+          startDialogue('Guardião Kael', [
+            'Incrível! O selo foi quebrado. Agora você está pronto para explorar novas terras!'
+          ]);
+        }
+      } else if (currentTarget === 'crystal') {
+        if (questStage === 1) {
+          crystalMat.color.setHex(0x38bdf8);
+          crystalMat.emissive.setHex(0x0284c7);
+          crystalLight.color.setHex(0x38bdf8);
+          startDialogue('Cristal do Despertar', [
+            'Uma energia ancestral percorre suas mãos...',
+            'Capítulo 1 Concluído! O caminho para o continente foi aberto.'
+          ], () => {
+            questStage = 2;
+            questTitleEl.textContent = 'Capítulo 1 Concluído!';
+            questTextEl.textContent = 'Explore a ilha livremente ou fale com Kael.';
+          });
+        } else if (questStage === 0) {
+          startDialogue('Cristal Silencioso', [
+            'O cristal está adormecido. Fale primeiro com o Guardião perto da fogueira.'
+          ]);
+        }
+      }
+    });
+
+    // --- 8. LOOP PRINCIPAL ---
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      const elapsed = clock.getElapsedTime();
+
+      // Animação do Cristal e Fogueira
+      crystal.rotation.y += 1.2 * dt;
+      crystal.position.y = 2.4 + Math.sin(elapsed * 2.5) * 0.2;
+      fireLight.intensity = 3.5 + Math.sin(elapsed * 15) * 0.8;
+
+      // Movimento do Jogador
+      if (!isDialogueOpen && (moveInput.x !== 0 || moveInput.y !== 0)) {
+        const speed = 7.5 * dt;
+        const forward = new THREE.Vector3(Math.sin(camYaw), 0, Math.cos(camYaw));
+        const right = new THREE.Vector3(Math.cos(camYaw), 0, -Math.sin(camYaw));
+
+        const moveVec = new THREE.Vector3()
+          .addScaledVector(forward, moveInput.y)
+          .addScaledVector(right, moveInput.x)
+          .normalize();
+
+        const nextX = player.position.x + moveVec.x * speed;
+        const nextZ = player.position.z + moveVec.z * speed;
+
+        // Limite circular da ilha (não cair no fundo do mar)
+        const distCenter = Math.hypot(nextX, nextZ);
+        let blocked = distCenter > 26.5;
+
+        // Colisão simples com árvores
+        for (let obs of obstacles) {
+          if (Math.hypot(nextX - obs.x, nextZ - obs.z) < obs.r + 0.4) {
+            blocked = true;
+            break;
+          }
+        }
+
+        if (!blocked) {
+          player.position.x = nextX;
+          player.position.z = nextZ;
+        }
+
+        // Rotaciona personagem para direção do movimento
+        const targetAngle = Math.atan2(moveVec.x, moveVec.z);
+        player.rotation.y = targetAngle;
+      }
+
+      // Gravidade e Pulo simples
+      let groundHeight = 0.35;
+      if (Math.hypot(player.position.x, player.position.z + 10) < 7.5) {
+        groundHeight = 1.1; // Altura da colina
+      }
+
+      player.position.y += velocityY;
+      if (player.position.y > groundHeight) {
+        velocityY -= 0.012;
+        isGrounded = false;
+      } else {
+        player.position.y = groundHeight;
+        velocityY = 0;
+        isGrounded = true;
+      }
+
+      // Verificar proximidade para interação
+      const distNpc = player.position.distanceTo(npcGroup.position);
+      const distCrystal = player.position.distanceTo(new THREE.Vector3(0, 1.1, -10));
+
+      if (distNpc < 3.0) {
+        currentTarget = 'npc';
+        btnInteract.style.display = 'flex';
+        btnInteract.textContent = 'FALAR';
+      } else if (distCrystal < 3.2) {
+        currentTarget = 'crystal';
+        btnInteract.style.display = 'flex';
+        btnInteract.textContent = 'TOCAR';
+      } else {
+        currentTarget = null;
+        btnInteract.style.display = 'none';
+      }
+
+      // Câmera em 3ª Pessoa seguindo o jogador
+      const camDist = 8.5;
+      const camX = player.position.x + Math.sin(camYaw) * camDist * Math.cos(camPitch);
+      const camZ = player.position.z + Math.cos(camYaw) * camDist * Math.cos(camPitch);
+      const camY = player.position.y + 2.2 + Math.sin(camPitch) * camDist;
+
+      camera.position.lerp(new THREE.Vector3(camX, camY, camZ), 0.15);
+      camera.lookAt(player.position.x, player.position.y + 1.2, player.position.z);
+
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
