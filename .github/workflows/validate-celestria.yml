@@ -5,7 +5,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  actions: read
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -17,23 +16,18 @@ jobs:
           node-version: 24
       - name: Test combat and progression
         run: node --test tests/*.mjs
-      - name: Get Capacitor shell from this repository
-        uses: actions/download-artifact@v4
+      - uses: actions/setup-java@v4
         with:
-          run-id: 50557983532
-          name: eclipse-celestria-apk
-          github-token: ${{ github.token }}
-          path: shell
-      - name: Package and verify
+          distribution: temurin
+          java-version: 21
+      - name: Build and verify the signed APK
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends inkscape
-          python -m pip install cryptography
-          python android/package.py shell/app-debug.apk "$RUNNER_TEMP/key.pem" Eclipse-de-Celestria.apk
-          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          "$tools/apksigner" verify --verbose Eclipse-de-Celestria.apk
-          "$tools/zipalign" -c 4 Eclipse-de-Celestria.apk
-          "$tools/aapt" dump badging Eclipse-de-Celestria.apk
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -x "$ANDROID_HOME/build-tools/35.0.0/d8" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "platforms;android-35"
+          fi
+          bash android/build.sh
       - name: Give the runner user access to KVM
         run: sudo setfacl -m "u:$(whoami):rw" /dev/kvm
       - name: Launch Android and check the lobby
@@ -45,20 +39,15 @@ jobs:
           profile: pixel_5
           disable-animations: true
           script: |
-            adb install Eclipse-de-Celestria.apk
+            adb install build/Eclipse-de-Celestria.apk
             adb shell am start -W -n com.painelrpg.eclipse/.MainActivity
-            sleep 15
-            adb shell pidof com.painelrpg.eclipse
-            adb exec-out screencap -p > lobby.png
-            adb shell uiautomator dump /sdcard/window.xml
-            adb pull /sdcard/window.xml
-            grep -qi 'começar' window.xml
+            python tests/android_smoke.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: Celestria-Android-Test
           path: |
-            lobby.png
-            window.xml
-            Eclipse-de-Celestria.apk
+            *.png
+            *.xml
+            build/Eclipse-de-Celestria.apk
           retention-days: 7

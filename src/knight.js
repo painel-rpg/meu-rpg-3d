@@ -156,6 +156,31 @@ export function knight(style){
       m.vert(row(i+a,j+b),[.42*sin((j+b)*2.1),.14,1],shade(col,1),2,14+i+a);
     }
   }
+  // Embroidered star. The thread shares the cloth's joints, including in a roll.
+  const thread=(x,y)=>{
+    const i=Math.floor(y),u=y-i,j=Math.floor(x),v=x-j;
+    const at=k=>row(k,j).map((q,n)=>mix(q,row(k,j+1)[n],v));
+    const a=at(i),b=at(i+1);
+    const p=a.map((q,n)=>mix(q,b[n],u));
+    p[1]-=.149*u;p[2]+=.044;
+    m.vert(p,[.07,0,1],shade(gold,1.24),1,14+i);
+  };
+  function embroider(a,b,c,d,w){
+    const steps=12,L=Math.hypot(c-a,d-b),ox=(d-b)*w/L,oy=(a-c)*w/L*.54;
+    for(let i=0;i<steps;i++){
+      for(const [t,s] of [[0,1],[1,1],[1,-1],[1,-1],[0,-1],[0,1]]){
+        thread(mix(a,c,(i+t)/steps)+s*ox,mix(b,d,(i+t)/steps)+s*oy);
+      }
+    }
+  }
+  for(let j=0;j<16;j++){
+    const a=j*PI/8,b=a+PI/8;
+    embroider(5+1.84*sin(a),3.24+1.18*cos(a),5+1.84*sin(b),3.24+1.18*cos(b),.059);
+  }
+  for(let z of [-1,1]){
+    embroider(5,1.3,5+z*.48,3.22,.075);embroider(5+z*.48,3.22,5,6.66,.075);
+    embroider(5+z*2.53,3.22,5,2.92,.072);embroider(5+z*2.53,3.22,5,3.49,.072);
+  }
   return m.data();
 }
 

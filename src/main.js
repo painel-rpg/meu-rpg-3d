@@ -1,4 +1,4 @@
-import {Game,fresh,dist} from './game.js';
+import {Game,fresh} from './game.js';
 import {Scene} from './scene.js';
 import {worlds} from './world.js';
 import {helmets,mantles} from './knight.js';
@@ -11,7 +11,7 @@ import {icon,seal} from './icons.js';
 
 const $=id=>document.getElementById(id),menu=$('menu'),hud=$('hud'),canvas=$('stage');
 const {s,opt}=loadSave(),audio=new Sound(opt);
-let scene,game,pad,screen='lobby',previous='lobby',session=false,menuTime=0,overAt=-1,toastUntil=0,toastTimer,first=true;
+let scene,game,pad,screen='lobby',previous='lobby',session=false,menuTime=0,overAt=-1,toastTimer;
 let res=1,slow=0,fast=0,acc=0,prevTime=0,frameAt=0;
 const heroes=Object.values(CHARACTERS);
 const hero=()=>CHARACTERS[s.characterId];
@@ -249,6 +249,15 @@ function suspend(){
   if(screen==='play'&&!game.over)open('pause');
   persist();pad.clear();audio.ctx?.suspend().catch(()=>{});
 }
+addEventListener('celestria-back',()=>{
+  if(screen==='travel'||screen==='help')open(previous);
+  else if(screen==='grace')open('play');
+  else if(screen==='reset')open('settings');
+  else if(screen==='leave')open('pause');
+  else if(screen==='intro')open('lobby');
+  else action('pause');
+});
+addEventListener('celestria-pause',suspend);
 addEventListener('resize',resize);
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('pointerdown',()=>audio.unlock(),{passive:true});
