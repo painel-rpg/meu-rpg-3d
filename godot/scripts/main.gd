@@ -140,10 +140,10 @@ func _build_hud() -> void:
     root.add_child(status_label)
     _add_action_button(root, "ROLAR", Vector2(-210, -145), Vector2(92, 72), _on_dodge)
     _add_action_button(root, "ATACAR", Vector2(-110, -155), Vector2(104, 82), _on_attack)
-    _add_action_button(root, "↑", Vector2(105, -178), Vector2(58, 54), func(): _set_move(Vector2(0, -1)))
-    _add_action_button(root, "↓", Vector2(105, -60), Vector2(58, 54), func(): _set_move(Vector2(0, 1)))
-    _add_action_button(root, "←", Vector2(45, -119), Vector2(58, 54), func(): _set_move(Vector2(-1, 0)))
-    _add_action_button(root, "→", Vector2(165, -119), Vector2(58, 54), func(): _set_move(Vector2(1, 0)))
+    _add_move_button(root, "↑", Vector2(105, -178), Vector2(58, 54), Vector2(0, -1))
+    _add_move_button(root, "↓", Vector2(105, -60), Vector2(58, 54), Vector2(0, 1))
+    _add_move_button(root, "←", Vector2(45, -119), Vector2(58, 54), Vector2(-1, 0))
+    _add_move_button(root, "→", Vector2(165, -119), Vector2(58, 54), Vector2(1, 0))
     var reset := Button.new()
     reset.text = "REINICIAR"
     reset.position = Vector2(-110, -48)
@@ -179,9 +179,21 @@ func _add_action_button(parent: Control, caption: String, offset: Vector2, size:
     button.pressed.connect(callback)
     parent.add_child(button)
 
+func _add_move_button(parent: Control, caption: String, offset: Vector2, size: Vector2, direction: Vector2) -> void:
+    var button := Button.new()
+    button.text = caption
+    button.size = size
+    button.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+    button.position = offset
+    button.add_theme_font_size_override("font_size", 20)
+    button.button_down.connect(func(): _set_move(direction))
+    button.button_up.connect(func(): _set_move(Vector2.ZERO))
+    parent.add_child(button)
+
 func _set_move(value: Vector2) -> void:
     move_vector = value
-    player.move_input = value
+    if is_instance_valid(player):
+        player.move_input = value
 
 func _on_attack() -> void:
     if is_instance_valid(player) and is_instance_valid(boss):
