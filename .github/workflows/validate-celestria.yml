@@ -1,0 +1,64 @@
+name: Celestria offline Android
+on:
+  push:
+    branches: [jogo/celestria-android]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test combat and progression
+        run: node --test tests/*.mjs
+      - name: Get Capacitor shell from this repository
+        uses: actions/download-artifact@v4
+        with:
+          run-id: 50557983532
+          name: eclipse-celestria-apk
+          github-token: ${{ github.token }}
+          path: shell
+      - name: Package and verify
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends inkscape
+          python -m pip install cryptography
+          python android/package.py shell/app-debug.apk "$RUNNER_TEMP/key.pem" Eclipse-de-Celestria.apk
+          tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          "$tools/apksigner" verify --verbose Eclipse-de-Celestria.apk
+          "$tools/zipalign" -c 4 Eclipse-de-Celestria.apk
+          "$tools/aapt" dump badging Eclipse-de-Celestria.apk
+      - name: Give the runner user access to KVM
+        run: sudo setfacl -m "u:$(whoami):rw" /dev/kvm
+      - name: Launch Android and check the lobby
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_5
+          disable-animations: true
+          script: |
+            adb install Eclipse-de-Celestria.apk
+            adb shell am start -W -n com.painelrpg.eclipse/.MainActivity
+            sleep 15
+            adb shell pidof com.painelrpg.eclipse
+            adb exec-out screencap -p > lobby.png
+            adb shell uiautomator dump /sdcard/window.xml
+            adb pull /sdcard/window.xml
+            grep -qi 'começar' window.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Celestria-Android-Test
+          path: |
+            lobby.png
+            window.xml
+            Eclipse-de-Celestria.apk
+          retention-days: 7

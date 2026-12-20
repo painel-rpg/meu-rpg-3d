@@ -1,500 +1,268 @@
-import * as THREE from 'three';
-import { loadSave, writeSave } from './systems/saveSystem.js';
-import { setupTouchControls } from './systems/touchControls.js';
-import { CHARACTERS } from './lore/characters.js';
-import { REGIONS } from './lore/regions.js';
-import { MAGIC_SCHOOLS } from './lore/magicSchools.js';
-import { LORE_DIALOGUES } from './lore/celestria.js';
+import {Game,fresh,dist} from './game.js';
+import {Scene} from './scene.js';
+import {worlds} from './world.js';
+import {helmets,mantles} from './knight.js';
+import {CHARACTERS} from './lore/characters.js';
+import {LORE_DIALOGUES} from './lore/celestria.js';
+import {controls} from './systems/touchControls.js';
+import {Sound} from './systems/audio.js';
+import {loadSave,writeSave} from './systems/saveSystem.js';
+import {icon,seal} from './icons.js';
 
-const save = loadSave();
-let selectedCharId = CHARACTERS[save.characterId] ? save.characterId : 'vandaya';
-
-// --- UI / TELA DE TÍTULO ---
-const titleScreen = document.getElementById('title-screen');
-const charSelector = document.getElementById('char-selector');
-const btnStart = document.getElementById('btn-start-game');
-
-function renderCharacterCards() {
-  charSelector.innerHTML = '';
-  Object.values(CHARACTERS).forEach((ch) => {
-    const card = document.createElement('button');
-    card.type = 'button';
-    card.className = `char-card ${ch.id === selectedCharId ? 'selected' : ''}`;
-    card.innerHTML = `<strong>${ch.name}</strong><span>${ch.role} · ${MAGIC_SCHOOLS[ch.school].name}</span>`;
-    card.onclick = () => {
-      selectedCharId = ch.id;
-      renderCharacterCards();
-    };
-    charSelector.appendChild(card);
-  });
+const $=id=>document.getElementById(id),menu=$('menu'),hud=$('hud'),canvas=$('stage');
+const {s,opt}=loadSave(),audio=new Sound(opt);
+let scene,game,pad,screen='lobby',previous='lobby',session=false,menuTime=0,overAt=-1,toastUntil=0,toastTimer,first=true;
+let res=1,slow=0,fast=0,acc=0,prevTime=0,frameAt=0;
+const heroes=Object.values(CHARACTERS);
+const hero=()=>CHARACTERS[s.characterId];
+const roman=['I','II','III','IV','V','VI','VII','VIII'];
+const wallet=()=>icon('gem')+' '+s.fragments;
+function toast(message,seconds=2){
+  const b=$('toast');b.textContent=message;b.style.opacity=1;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>b.style.opacity=0,seconds*1000);
 }
-renderCharacterCards();
-
-// --- CENA THREE.JS ---
-const region = REGIONS[save.regionId] || REGIONS.barok;
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(region.skyHex);
-scene.fog = new THREE.FogExp2(region.fogHex, region.fogDensity);
-
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 260);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-document.body.appendChild(renderer.domElement);
-
-scene.add(new THREE.HemisphereLight(0x5b4b7a, 0x141118, 0.78));
-const moonLight = new THREE.DirectionalLight(0xf3d28b, 2.2);
-moonLight.position.set(-22, 34, -28);
-moonLight.castShadow = true;
-scene.add(moonLight);
-
-// Eclipse
-const eclipseGroup = new THREE.Group();
-eclipseGroup.add(
-  new THREE.Mesh(new THREE.RingGeometry(6.8, 7.6, 48), new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })),
-  new THREE.Mesh(new THREE.CircleGeometry(6.8, 48), new THREE.MeshBasicMaterial({ color: 0x050408, side: THREE.DoubleSide }))
-);
-eclipseGroup.position.set(-38, 42, -95);
-eclipseGroup.lookAt(0, 0, 0);
-scene.add(eclipseGroup);
-
-// Terreno e ruínas
-const island = new THREE.Mesh(
-  new THREE.CylinderGeometry(28, 34, 1.4, 36),
-  new THREE.MeshStandardMaterial({ color: 0x1d1b22, roughness: 0.95, metalness: 0.08 })
-);
-island.position.y = -0.35;
-island.receiveShadow = true;
-scene.add(island);
-
-const pillars = [];
-const pillarMat = new THREE.MeshStandardMaterial({ color: 0x2a2730, roughness: 0.92 });
-for (let i = 0; i < 14; i++) {
-  const ang = (i / 14) * Math.PI * 2;
-  const r = 21.5;
-  const h = 3.5 + ((i * 19) % 5) * 0.9;
-  const p = new THREE.Mesh(new THREE.BoxGeometry(1.5, h, 1.5), pillarMat);
-  p.position.set(Math.cos(ang) * r, h / 2 - 0.2, Math.sin(ang) * r);
-  p.rotation.y = ang;
-  p.castShadow = true;
-  scene.add(p);
-  pillars.push({ x: p.position.x, z: p.position.z, r: 1.2 });
+function persist(){if(!writeSave(s,opt))toast('Não foi possível salvar neste aparelho.')}
+function emit(k,data){
+  if(k==='note')return toast(data);
+  if(k==='save')return persist();
+  if(k==='rest')return open('grace');
+  if(k==='win'||k==='death'){overAt=game.clock;pad.clear()}
+  if(opt.haptics&&navigator.vibrate&&['pain','hit','parry','win'].includes(k))navigator.vibrate(k==='hit'?14:43);
+  audio.play(k);
 }
-
-function createWarrior(cfg, scale = 1) {
-  const root = new THREE.Group();
-  const armorMat = new THREE.MeshStandardMaterial({ color: cfg.armorHex, roughness: 0.42, metalness: 0.78 });
-  const trimMat = new THREE.MeshStandardMaterial({ color: cfg.trimHex, roughness: 0.35, metalness: 0.88 });
-  const clothMat = new THREE.MeshStandardMaterial({ color: cfg.capeHex, roughness: 0.92, side: THREE.DoubleSide });
-
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.05, 0.44), armorMat);
-  torso.position.y = 1.35;
-  torso.castShadow = true;
-  root.add(torso);
-
-  const helm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.5), armorMat);
-  helm.position.y = 2.18;
-  const crest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.34, 0.62), trimMat);
-  crest.position.set(0, 2.52, -0.05);
-  root.add(helm, crest);
-
-  const cape = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 1.35), clothMat);
-  cape.position.set(0, 1.15, -0.26);
-  root.add(cape);
-
-  const legL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.88, 0.32), armorMat);
-  const legR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.88, 0.32), armorMat);
-  legL.position.set(-0.21, 0.44, 0);
-  legR.position.set(0.21, 0.44, 0);
-  root.add(legL, legR);
-
-  const weaponPivot = new THREE.Group();
-  weaponPivot.position.set(0.54, 1.65, 0.05);
-  const blade = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 1.95, 0.04),
-    new THREE.MeshStandardMaterial({ color: cfg.bladeHex, roughness: 0.22, metalness: 0.94 })
-  );
-  blade.position.y = 1.02;
-  weaponPivot.add(blade);
-  weaponPivot.rotation.x = 0.55;
-  root.add(weaponPivot);
-
-  root.scale.setScalar(scale);
-  return { root, legL, legR, cape, weaponPivot };
+function resize(){
+  const h=Math.floor(Math.min(innerHeight*devicePixelRatio,[448,648,900][opt.detail])*res);
+  const ratio=innerWidth/innerHeight;
+  const width=Math.min(2160,Math.round(h*ratio));
+  canvas.width=Math.max(1,width);canvas.height=Math.max(1,Math.round(width/ratio));
+  pad?.arrange();
 }
-
-// Graça
-const gracePos = new THREE.Vector3(-5, 0.35, 11);
-const graceLight = new THREE.PointLight(0xf59e0b, 3.6, 14);
-graceLight.position.set(gracePos.x, 1.3, gracePos.z);
-scene.add(graceLight);
-
-// Marcador de Fragmentos Perdidos
-let bloodstainMesh = null;
-function syncBloodstainMesh() {
-  if (bloodstainMesh) { scene.remove(bloodstainMesh); bloodstainMesh = null; }
-  const drop = save.droppedFragments;
-  if (drop && drop.regionId === region.id && drop.amount > 0) {
-    bloodstainMesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.45, 0),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
-    );
-    bloodstainMesh.position.set(drop.x, 1.1, drop.z);
-    scene.add(bloodstainMesh);
+const button=(key,label,sym='',style='option',disabled=false)=>'<button data-go="'+key+'" class="'+style+'" '+(disabled?'disabled':'')+'>'+(sym?icon(sym):'')+label+'</button>';
+const primary=(key,label,sym='')=>button(key,label,sym,'action primary');
+const back=(to='back',label='Voltar')=>button(to,label,'back','action');
+const row=(k,label,min=0,max=100)=>'<label class="row"><span>'+label+'</span><input type="range" aria-label="'+label+'" data-opt="'+k+'" min="'+min+'" max="'+max+'" value="'+opt[k]+'"><output>'+opt[k]+'%</output></label>';
+const toggle=(k,label)=>'<div class="row"><span>'+label+'</span>'+button('toggle-'+k,opt[k]?'Ativado':'Desativado','',opt[k]?'option selected':'option')+'</div>';
+const grid=body=>'<div class="grid">'+body+'</div>';
+function panel(title,legend,body,foot=back(),extra=''){
+  return '<article class="panel '+extra+'"><div class="head"><small>'+legend+'</small></div><h2>'+title+'</h2>'+body+'<footer>'+foot+'</footer></article>';
+}
+function title(){
+  return '<article>'+seal+'<h1>ECLIPSE</h1><div class="subtitle">DE CELESTRIA</div>'+
+    primary('start',s.started?'Continuar':'Começar','play')+
+    button('custom','Personalizar personagem','hero','entry')+
+    button('settings','Configurações','settings','entry')+button('audio','Áudio','sound','entry')+button('graphics','Gráficos','image','entry')+
+    '</article><button class="nameplate" data-go="custom"><small>'+game.w.title+' · Nível '+(s.level+1)+'</small>'+hero().name+'</button>';
+}
+function custom(){
+  const a=hero(),p=game.p;
+  return '<article><small>Legado de Celestria &nbsp; / &nbsp; '+game.magic.name+'</small><h2>'+a.name+'</h2><p>'+a.role+'</p>'+
+    '<div class="attributes"><span>Vida <b>'+p.maxHp+'</b></span><span>Foco <b>'+p.maxMp+'</b></span><span>Vigor <b>'+p.maxSt+'</b></span></div>'+
+    '<div class="group">'+heroes.map(c=>button('hero-'+c.id,c.name,'','option '+(c===a?'selected':''))).join('')+'</div>'+
+    '<div class="row">'+button('helm-prev','‹','','square')+'<span>Elmo · '+helmets[p.style.helm]+'</span>'+button('helm-next','›','','square')+'</div>'+
+    '<div class="line"><small>Capa</small>'+mantles.map((c,i)=>'<button aria-label="Capa '+(i+1)+'" data-go="dye-'+i+'" style="--dye:#'+(c??a.capeHex).toString(16).padStart(6,'0')+'" class="swatch '+(s.dye===i?'selected':'')+'"></button>').join('')+'</div>'+
+    '<p>Arraste o personagem para girar a armadura.</p><footer>'+back('lobby')+primary('start','Jogar','play')+'</footer></article>';
+}
+function settings(){
+  return panel('Configurações','Preferências',grid(button('editor','Editar HUD','hud')+button('help','Como jogar','book'))+
+    row('sensitivity','Câmera',15,100)+toggle('autoLock','Mira automática')+toggle('labels','Nomes dos botões')+toggle('hints','Dicas de combate')+toggle('haptics','Vibração'),
+    (session?'':button('reset','Nova jornada'))+back());
+}
+function graphics(){
+  return panel('Gráficos','Vídeo e desempenho',
+    '<div class="row">Qualidade '+['Leve','Média','Alta'].map((name,i)=>button('detail-'+i,name,'','option '+(i===opt.detail?'selected':''))).join('')+'</div>'+
+    '<div class="row">Limite de quadros '+[30,60].map(i=>button('fps-'+i,i+' FPS','','option '+(i===opt.limit?'selected':''))).join('')+'</div>'+
+    toggle('shake','Tremor da câmera')+toggle('contrast','Alto contraste')+
+    '<p>A resolução se ajusta ao desempenho. O modo leve também reduz a vegetação e as partículas.</p>');
+}
+function grace(){
+  const p=game.p;
+  const upgrade=(key,title,lv,info)=>'<div class="row"><span>'+title+' · '+lv+' &nbsp; <em>'+info+'</em></span>'+
+    button('up-'+key,'Evoluir','','option',s.fragments<game.cost)+'</div>';
+  return panel('Graça de '+game.w.title,'Nível '+(s.level+1)+' &nbsp; • &nbsp; '+s.fragments+' fragmentos',
+    '<p>'+LORE_DIALOGUES.grace[0]+'</p><small>Próxima melhoria · '+game.cost+' fragmentos</small>'+
+    upgrade('vigor','Vitalidade',s.vigor,'+14 vida, +4 vigor')+upgrade('power','Força',s.power,'+3 corte, +6 forte')+upgrade('spirit','Espírito',s.spirit,'+11 foco, +6 magia')+
+    '<p>Descansar ou evoluir restaura seus recursos e traz os inimigos de volta.</p>',
+    back('play')+button('travel','Viajar','map')+primary('rest','Descansar','rest'));
+}
+function content(){
+  switch(screen){
+    case 'lobby':return title();
+    case 'custom':return custom();
+    case 'settings':return settings();
+    case 'graphics':return graphics();
+    case 'audio':return panel('Áudio','Paisagem sonora',row('music','Trilha musical')+row('sfx','Efeitos')+'<p>O ritmo da trilha muda ao enfrentar o guardião de cada região.</p>');
+    case 'editor':return '<article class="tools"><div class="line"><small>Arraste os controles</small>'+button('restore','Redefinir')+button('settings','Salvar','','option primary')+'</div><div class="row">'+
+      'Tamanho<input aria-label="Tamanho" type="range" data-opt="size" min="75" max="120" value="'+opt.size+'">Opacidade<input aria-label="Opacidade" type="range" data-opt="opacity" min="30" max="100" value="'+opt.opacity+'"></div></article>';
+    case 'pause':return panel('Jogo pausado',game.w.title+' · '+game.w.place,
+      '<p>'+game.w.verse+'</p>'+grid(button('settings','Configurações','settings')+button('audio','Áudio','sound')+button('graphics','Gráficos','image')+button('editor','Editar HUD','hud')+button('help','Como jogar','book')+button('travel','Regiões','map')),
+      button('leave','Voltar ao lobby','home')+primary('play','Retomar','play'));
+    case 'help':return panel('Como jogar','Manual de campo',
+      '<p><em>Movimento.</em> Use o analógico esquerdo. Arraste uma área livre para olhar ao redor. Toque em Mira para fixar ou soltar um inimigo.</p>'+
+      '<p><em>Combate.</em> Combine três cortes ou use o golpe forte para quebrar a postura. O arco no chão indica o alcance do inimigo. Role quando o arco interno chegar à borda.</p>'+
+      '<p><em>Defesa.</em> Segure para bloquear ou toque pouco antes do impacto para aparar. Afaste-se das explosões. A barra verde recupera vigor quando você descansa.</p>'+
+      '<p><em>Recursos.</em> Magia consome foco azul. Frascos recuperam vida e foco. Na Graça, troque fragmentos por atributos. Após morrer, volte à luz azul antes de cair de novo.</p>',
+      back(previous));
+    case 'intro':return panel(game.w.place,'I &nbsp; / &nbsp; Barok',
+      '<p>'+LORE_DIALOGUES.grace[0]+'</p><p>Avance com o analógico e derrote o Cavaleiro do Eclipse. Arraste a tela para girar a câmera.</p>'+
+      '<p>O arco vermelho anuncia o golpe. Role para escapar ou segure Defesa. Aproxime-se da chama dourada para descansar.</p>',
+      button('help','Como jogar','book')+primary('play','Entrar em Barok','play'));
+    case 'grace':return grace();
+    case 'travel':return panel('Regiões','Selos rompidos · '+s.cleared.length+' / 8',grid(worlds.map((w,i)=>button('go-'+i,roman[i]+' · '+w.title,s.cleared.includes(i)?'gem':'','option '+(s.region===i?'selected':''),i>s.unlocked)).join(''))+
+      '<p>Viajar reinicia os encontros da região e restaura vida, foco e frascos. Derrote o guardião para abrir o próximo caminho.</p>',back(previous));
+    case 'win':return panel(s.cleared.length===8&&s.region===7?'Aurora de Celestria':'Selo rompido',game.w.title+' · '+s.fragments+' fragmentos',
+      '<div class="ornament">'+icon('gem')+'</div><p>'+(s.region===0?LORE_DIALOGUES.victory[0]:s.region===7?'As oito correntes cederam. A estrela de Celestria volta a refletir nas marés.':game.w.verse)+'</p>',
+      button('lobby','Lobby','home')+button('travel','Regiões','map')+primary('advance',s.region===7?'Retornar a Barok':'Ir a '+game.next.title,'play'),'centered');
+    case 'death':return panel('Você caiu',game.w.place,
+      '<p>'+(s.lost?s.lost.amount+' fragmentos ficaram nas cinzas. '+LORE_DIALOGUES.death[1]:'A Graça ainda arde. Espere o golpe e role para o lado.')+'</p>',
+      button('lobby','Lobby','home')+primary('retry','Renascer','rest'),'centered');
+    case 'reset':return panel('Nova jornada','Apagar progresso','<p>O nível, os fragmentos e as regiões liberadas serão apagados. As preferências de áudio, gráficos e HUD serão mantidas.</p>',back('settings','Cancelar')+button('confirm','Apagar e recomeçar'));
+    case 'leave':return panel('Voltar ao lobby?','Jornada','<p>O progresso, os atributos e os fragmentos ficarão salvos. Ao voltar, os inimigos reaparecerão e você partirá da Graça.</p>',back('pause','Cancelar')+button('lobby','Voltar ao lobby','home'));
   }
+  return '';
 }
-syncBloodstainMesh();
-
-// Boss
-const bossDef = region.boss;
-const bossRig = createWarrior(
-  { armorHex: 0x18151e, trimHex: 0x991b1b, capeHex: 0x2a0814, bladeHex: 0x7f1d1d },
-  bossDef.scale
-);
-bossRig.root.position.set(0, 0.35, -7);
-const bossDefeated = save.defeatedBosses.includes(bossDef.id);
-if (bossDefeated) { bossRig.root.rotation.z = Math.PI / 2; bossRig.root.position.y = 0.5; }
-scene.add(bossRig.root);
-
-const lockRing = new THREE.Mesh(
-  new THREE.RingGeometry(0.65, 0.85, 24),
-  new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide })
-);
-lockRing.visible = false;
-scene.add(lockRing);
-
-// Jogador
-let activeChar = CHARACTERS[selectedCharId];
-let playerRig = createWarrior(activeChar, 1);
-playerRig.root.position.set(0, 0.35, 13);
-scene.add(playerRig.root);
-
-// Projéteis de magia
-const projectiles = [];
-
-// Estado
-const state = {
-  started: false,
-  hp: activeChar.hp, maxHp: activeChar.hp,
-  fp: activeChar.fp, maxFp: activeChar.fp,
-  stamina: activeChar.stamina, maxStamina: activeChar.stamina,
-  flasks: save.flasks, maxFlasks: save.maxFlasks,
-  bossHp: bossDefeated ? 0 : bossDef.maxHp,
-  lockedOn: false,
-  attackTimer: 0, attackType: 'none', hitApplied: false,
-  rollTimer: 0, rollDir: new THREE.Vector3(),
-  invulnTimer: 0, hitstopTimer: 0,
-  bossCooldown: 1.5, dialogueOpen: false
-};
-
-const ui = {
-  charName: document.getElementById('hud-char-name'),
-  flasks: document.getElementById('hud-flasks'),
-  hp: document.getElementById('hp-bar'),
-  fp: document.getElementById('fp-bar'),
-  stamina: document.getElementById('stamina-bar'),
-  fragments: document.getElementById('fragments-value'),
-  region: document.getElementById('region-title'),
-  objective: document.getElementById('objective-text'),
-  bossHud: document.getElementById('boss-hud'),
-  bossName: document.getElementById('boss-name'),
-  bossBar: document.getElementById('boss-bar'),
-  btnAction: document.getElementById('btn-action'),
-  btnLock: document.getElementById('btn-lock'),
-  dlg: document.getElementById('dialogue-panel'),
-  dlgSpeaker: document.getElementById('dialogue-speaker'),
-  dlgLine: document.getElementById('dialogue-line'),
-  dlgNext: document.getElementById('dialogue-next')
-};
-ui.region.textContent = region.name;
-ui.objective.textContent = bossDefeated ? LORE_DIALOGUES.victory[0] : region.objective;
-ui.bossName.textContent = bossDef.name;
-
-function openDialogue(speaker, lines) {
-  state.dialogueOpen = true;
-  const q = [...lines];
-  ui.dlgSpeaker.textContent = speaker;
-  ui.dlgLine.textContent = q.shift();
-  ui.dlg.style.display = 'block';
-  ui.dlgNext.onclick = () => {
-    if (q.length) ui.dlgLine.textContent = q.shift();
-    else { ui.dlg.style.display = 'none'; state.dialogueOpen = false; }
-  };
+function open(to){
+  const last=screen;
+  if(to==='travel'||to==='help')previous=last;
+  if(to==='lobby'){session=false;scene.turn=0;game.spawn();scene.load(game)}
+  screen=to;pad.clear();
+  if(to!=='play')$('toast').style.opacity=0;
+  menu.className=to==='play'?'':(['editor','lobby','custom'].includes(to)?to:'overlay');
+  menu.innerHTML=content();
+  hud.hidden=to!=='play'&&to!=='editor';
+  if(to==='editor'){pad.nodes.rest.hidden=false;pad.arrange()}
+  if(to==='play'){session=true;s.started=true;persist();pad.arrange();if(last==='intro'||last==='lobby')toast(game.w.title+'  ·  '+game.w.place,2.5)}
+  audio.battle=to==='play'&&game.boss.engaged;
+  if(to!=='play')$('hurt').style.opacity=0;
+  if(to==='lobby'||to==='custom'||to==='play')draw(0);
 }
-
-function triggerAttack(type) {
-  if (!state.started || state.dialogueOpen || state.attackTimer > 0 || state.rollTimer > 0) return;
-  const cost = type === 'heavy' ? 32 : 18;
-  if (state.stamina < cost) return;
-  state.stamina -= cost;
-  state.attackType = type;
-  state.attackTimer = type === 'heavy' ? 0.65 : 0.36;
-  state.hitApplied = false;
+function depart(i){
+  s.region=i;game.spawn();scene.load(game);overAt=-1;persist();open('play');toast(game.w.title+'  ·  '+game.w.place,2.6);
 }
-
-function castSchoolMagic() {
-  if (!state.started || state.dialogueOpen || state.bossHp <= 0) return;
-  const school = MAGIC_SCHOOLS[activeChar.school];
-  if (state.fp < school.fpCost) return;
-  state.fp -= school.fpCost;
-
-  const pPos = playerRig.root.position;
-  const aim = state.lockedOn
-    ? new THREE.Vector3().subVectors(bossRig.root.position, pPos).setY(0).normalize()
-    : new THREE.Vector3(Math.sin(playerRig.root.rotation.y), 0, Math.cos(playerRig.root.rotation.y));
-
-  const orb = new THREE.Mesh(
-    new THREE.SphereGeometry(0.28, 10, 10),
-    new THREE.MeshBasicMaterial({ color: school.color })
-  );
-  orb.position.set(pPos.x, 1.5, pPos.z);
-  scene.add(orb);
-  projectiles.push({ mesh: orb, dir: aim, speed: 18, life: 1.8, power: school.power });
-}
-
-function drinkFlask() {
-  if (!state.started || state.dialogueOpen || state.flasks <= 0 || state.hp >= state.maxHp) return;
-  state.flasks -= 1;
-  state.hp = Math.min(state.maxHp, state.hp + 65);
-  save.flasks = state.flasks;
-  writeSave(save);
-}
-
-function triggerRoll() {
-  if (!state.started || state.dialogueOpen || state.rollTimer > 0 || state.stamina < 22) return;
-  state.stamina -= 22;
-  state.rollTimer = 0.38;
-  state.invulnTimer = 0.44;
-  const fwd = new THREE.Vector3(Math.sin(controls.state.camYaw), 0, Math.cos(controls.state.camYaw));
-  const right = new THREE.Vector3(Math.cos(controls.state.camYaw), 0, -Math.sin(controls.state.camYaw));
-  const dir = new THREE.Vector3().addScaledVector(fwd, controls.state.moveY).addScaledVector(right, controls.state.moveX);
-  if (dir.lengthSq() < 0.01) dir.set(Math.sin(playerRig.root.rotation.y), 0, Math.cos(playerRig.root.rotation.y));
-  state.rollDir.copy(dir.normalize());
-}
-
-const controls = setupTouchControls({
-  domElement: renderer.domElement,
-  onLight: () => triggerAttack('light'),
-  onHeavy: () => triggerAttack('heavy'),
-  onMagic: castSchoolMagic,
-  onFlask: drinkFlask,
-  onRoll: triggerRoll,
-  onLock: () => {
-    if (state.bossHp <= 0) return;
-    state.lockedOn = !state.lockedOn;
-    ui.btnLock.classList.toggle('active', state.lockedOn);
-    lockRing.visible = state.lockedOn;
-  },
-  onAction: () => {
-    if (playerRig.root.position.distanceTo(gracePos) < 3.4) {
-      state.hp = state.maxHp;
-      state.fp = state.maxFp;
-      state.stamina = state.maxStamina;
-      state.flasks = state.maxFlasks;
-      save.flasks = state.flasks;
-      writeSave(save);
-      graceLight.intensity = 6.5;
-      openDialogue('Graça de Celestria', LORE_DIALOGUES.grace);
-    }
+function navigate(key){
+  audio.unlock();audio.play('tap');
+  const [cmd,val]=key.split('-');
+  if(cmd==='start'){
+    audio.play('start');game.spawn();scene.load(game);overAt=-1;
+    if(!s.started)open('intro');else open('play');return;
   }
+  if(cmd==='advance')return depart(game.next.i);
+  if(cmd==='go'&&+val<=s.unlocked)return depart(+val);
+  if(cmd==='rest'||cmd==='retry'){depart(s.region);audio.play('up');if(cmd==='rest')toast('Vida, foco e frascos restaurados');return}
+  if(cmd==='confirm'){Object.assign(s,fresh());persist();open('lobby');return}
+  if(cmd==='restore'){opt.layout={};opt.size=100;opt.opacity=82;pad.arrange();persist();menu.innerHTML=content();return}
+  if(['hero','helm','dye'].includes(cmd)){
+    if(cmd==='hero'){s.characterId=val;s.helm=-1}
+    if(cmd==='helm')s.helm=(game.p.style.helm+(val==='prev'?3:1))%4;
+    if(cmd==='dye')s.dye=+val;
+    game.spawn();scene.load(game);persist();menu.innerHTML=content();return;
+  }
+  if(['toggle','detail','fps','up'].includes(cmd)){
+    if(cmd==='toggle')opt[val]=1-opt[val];
+    if(cmd==='detail'){opt.detail=+val;res=1;resize();scene.load(game)}
+    if(cmd==='fps')opt.limit=+val;
+    if(cmd==='up')game.upgrade(val);
+    persist();menu.innerHTML=content();return;
+  }
+  if(cmd==='back')return open(session?'pause':'lobby');
+  open(key);
+}
+menu.addEventListener('click',e=>{const b=e.target.closest('button[data-go]');if(b&&!b.disabled)navigate(b.dataset.go)});
+menu.addEventListener('input',e=>{
+  const k=e.target.dataset.opt;if(!k)return;
+  opt[k]=+e.target.value;
+  const value=e.target.parentNode.querySelector('output');
+  if(value)value.textContent=opt[k]+'%';
+  audio.volumes();pad.arrange();persist();
 });
-
-btnStart.onclick = () => {
-  scene.remove(playerRig.root);
-  activeChar = CHARACTERS[selectedCharId];
-  playerRig = createWarrior(activeChar, 1);
-  playerRig.root.position.set(0, 0.35, 13);
-  scene.add(playerRig.root);
-
-  state.maxHp = activeChar.hp; state.hp = activeChar.hp;
-  state.maxFp = activeChar.fp; state.fp = activeChar.fp;
-  state.maxStamina = activeChar.stamina; state.stamina = activeChar.stamina;
-  ui.charName.textContent = activeChar.name;
-
-  save.characterId = activeChar.id;
-  writeSave(save);
-  titleScreen.style.display = 'none';
-  state.started = true;
-};
-
-const clock = new THREE.Clock();
-function loop() {
-  requestAnimationFrame(loop);
-  const dt = Math.min(clock.getDelta(), 0.05);
-  const t = clock.getElapsedTime();
-
-  if (state.hitstopTimer > 0) { state.hitstopTimer -= dt; renderer.render(scene, camera); return; }
-  controls.tickBuffer(dt);
-
-  if (state.started && state.attackTimer <= 0 && state.rollTimer <= 0) {
-    state.stamina = Math.min(state.maxStamina, state.stamina + 25 * dt);
-    state.fp = Math.min(state.maxFp, state.fp + 6 * dt);
-  }
-  state.invulnTimer = Math.max(0, state.invulnTimer - dt);
-
-  const pPos = playerRig.root.position;
-  let moving = false;
-
-  if (state.started && !state.dialogueOpen) {
-    if (state.rollTimer > 0) {
-      state.rollTimer -= dt;
-      pPos.addScaledVector(state.rollDir, 15.5 * dt);
-      playerRig.root.rotation.x = (0.38 - state.rollTimer) * 16.5;
-    } else {
-      playerRig.root.rotation.x = 0;
-      if (Math.abs(controls.state.moveX) > 0.05 || Math.abs(controls.state.moveY) > 0.05) {
-        moving = true;
-        const fwd = new THREE.Vector3(Math.sin(controls.state.camYaw), 0, Math.cos(controls.state.camYaw));
-        const right = new THREE.Vector3(Math.cos(controls.state.camYaw), 0, -Math.sin(controls.state.camYaw));
-        const dir = new THREE.Vector3().addScaledVector(fwd, controls.state.moveY).addScaledVector(right, controls.state.moveX).normalize();
-        pPos.addScaledVector(dir, 5.8 * dt);
-        if (!state.lockedOn) playerRig.root.rotation.y = Math.atan2(dir.x, dir.z);
-      }
-    }
-  }
-
-  const radial = Math.hypot(pPos.x, pPos.z);
-  if (radial > 19.8) { pPos.x *= 19.8 / radial; pPos.z *= 19.8 / radial; }
-  for (const pil of pillars) {
-    const dx = pPos.x - pil.x, dz = pPos.z - pil.z, d = Math.hypot(dx, dz);
-    if (d < pil.r + 0.55 && d > 0.001) { pPos.x = pil.x + (dx / d) * (pil.r + 0.55); pPos.z = pil.z + (dz / d) * (pil.r + 0.55); }
-  }
-
-  playerRig.legL.rotation.x = moving ? Math.sin(t * 11) * 0.55 : 0;
-  playerRig.legR.rotation.x = moving ? -Math.sin(t * 11) * 0.55 : 0;
-
-  // Recuperar Fragmentos Estelares caídos
-  if (bloodstainMesh) {
-    bloodstainMesh.rotation.y += dt * 2.2;
-    if (pPos.distanceTo(bloodstainMesh.position) < 2.2 && save.droppedFragments) {
-      save.fragments += save.droppedFragments.amount;
-      save.droppedFragments = null;
-      writeSave(save);
-      syncBloodstainMesh();
-    }
-  }
-
-  // Ataque corpo a corpo
-  if (state.attackTimer > 0) {
-    state.attackTimer -= dt;
-    const maxT = state.attackType === 'heavy' ? 0.65 : 0.36;
-    const prog = 1 - state.attackTimer / maxT;
-    playerRig.weaponPivot.rotation.x = prog < 0.45 ? 0.9 : -1.5;
-    if (!state.hitApplied && prog >= 0.45 && state.bossHp > 0) {
-      state.hitApplied = true;
-      if (pPos.distanceTo(bossRig.root.position) < (state.attackType === 'heavy' ? 4.4 : 3.5)) {
-        state.bossHp = Math.max(0, state.bossHp - (state.attackType === 'heavy' ? 72 : 36));
-        state.hitstopTimer = state.attackType === 'heavy' ? 0.055 : 0.025;
-      }
-    }
-    if (state.attackTimer <= 0) { state.attackType = 'none'; playerRig.weaponPivot.rotation.x = 0.55; }
-  }
-
-  // Projéteis
-  for (let i = projectiles.length - 1; i >= 0; i--) {
-    const pr = projectiles[i];
-    pr.mesh.position.addScaledVector(pr.dir, pr.speed * dt);
-    pr.life -= dt;
-    if (state.bossHp > 0 && pr.mesh.position.distanceTo(bossRig.root.position.clone().add(new THREE.Vector3(0, 1.5, 0))) < 2.2) {
-      state.bossHp = Math.max(0, state.bossHp - pr.power);
-      pr.life = 0;
-    }
-    if (pr.life <= 0) { scene.remove(pr.mesh); projectiles.splice(i, 1); }
-  }
-
-  // Morte do Boss
-  if (state.bossHp === 0 && !save.defeatedBosses.includes(bossDef.id)) {
-    save.defeatedBosses.push(bossDef.id);
-    save.fragments += bossDef.rewardFragments;
-    writeSave(save);
-    bossRig.root.rotation.z = Math.PI / 2;
-    bossRig.root.position.y = 0.5;
-    state.lockedOn = false;
-    lockRing.visible = false;
-    ui.bossHud.style.display = 'none';
-    ui.objective.textContent = LORE_DIALOGUES.victory[0];
-    openDialogue('Vitória', LORE_DIALOGUES.victory);
-  }
-
-  // IA do Boss
-  if (state.bossHp > 0 && state.started) {
-    const bPos = bossRig.root.position;
-    const toPlayer = new THREE.Vector3().subVectors(pPos, bPos);
-    const dist = toPlayer.length();
-    if (dist < 17) {
-      ui.bossHud.style.display = 'block';
-      bossRig.root.rotation.y = Math.atan2(toPlayer.x, toPlayer.z);
-      if (dist > 3.2) {
-        toPlayer.y = 0; toPlayer.normalize();
-        bPos.addScaledVector(toPlayer, 2.7 * dt);
-      } else {
-        state.bossCooldown -= dt;
-        if (state.bossCooldown <= 0) {
-          state.bossCooldown = 1.9;
-          bossRig.weaponPivot.rotation.x = -1.4;
-          if (state.invulnTimer <= 0) {
-            state.hp = Math.max(0, state.hp - 28);
-            if (state.hp === 0) {
-              if (save.fragments > 0) {
-                save.droppedFragments = { amount: save.fragments, regionId: region.id, x: pPos.x, z: pPos.z };
-                save.fragments = 0;
-              }
-              state.hp = state.maxHp; state.fp = state.maxFp; state.stamina = state.maxStamina;
-              state.flasks = state.maxFlasks;
-              state.bossHp = bossDef.maxHp;
-              pPos.copy(gracePos).add(new THREE.Vector3(0, 0, 1.8));
-              writeSave(save);
-              syncBloodstainMesh();
-              openDialogue('VOCÊ MORREU', LORE_DIALOGUES.death);
-            }
-          }
-        } else {
-          bossRig.weaponPivot.rotation.x = THREE.MathUtils.lerp(bossRig.weaponPivot.rotation.x, 0.55, 0.12);
-        }
-      }
-    }
-    if (state.lockedOn) {
-      lockRing.position.set(bPos.x, 2.2, bPos.z);
-      lockRing.lookAt(camera.position);
-      const aim = new THREE.Vector3().subVectors(bPos, pPos);
-      playerRig.root.rotation.y = Math.atan2(aim.x, aim.z);
-      controls.state.camYaw = Math.atan2(pPos.x - bPos.x, pPos.z - bPos.z);
-    }
-  }
-
-  ui.btnAction.style.display = pPos.distanceTo(gracePos) < 3.4 ? 'block' : 'none';
-
-  // Câmera
-  const distCam = state.lockedOn ? 7.6 : 7.0;
-  const camTarget = new THREE.Vector3(
-    pPos.x + Math.sin(controls.state.camYaw) * distCam * Math.cos(controls.state.camPitch),
-    pPos.y + 2.1 + Math.sin(controls.state.camPitch) * distCam,
-    pPos.z + Math.cos(controls.state.camYaw) * distCam * Math.cos(controls.state.camPitch)
-  );
-  camera.position.lerp(camTarget, 0.14);
-  camera.lookAt(
-    state.lockedOn && state.bossHp > 0
-      ? pPos.clone().lerp(bossRig.root.position, 0.45).add(new THREE.Vector3(0, 1.8, 0))
-      : pPos.clone().add(new THREE.Vector3(0, 1.65, 0))
-  );
-
-  // HUD
-  ui.flasks.textContent = `Frasco: ${state.flasks}`;
-  ui.fragments.textContent = String(save.fragments);
-  ui.hp.style.width = `${(state.hp / state.maxHp) * 100}%`;
-  ui.fp.style.width = `${(state.fp / state.maxFp) * 100}%`;
-  ui.stamina.style.width = `${(state.stamina / state.maxStamina) * 100}%`;
-  ui.bossBar.style.width = `${(state.bossHp / bossDef.maxHp) * 100}%`;
-  graceLight.intensity = 3.6 + Math.sin(t * 14) * 0.6;
-
-  renderer.render(scene, camera);
+function action(key){
+  if(key==='pause'){
+    if(screen==='play'&&!game.over)open('pause');
+    else if(screen==='pause')open('play');
+    else if(['audio','settings','graphics','custom'].includes(screen))navigate('back');
+    else if(screen==='editor')open('settings');
+  }else if(screen==='play')game.press(key);
 }
-
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
-loop();
+function updateHUD(cam){
+  const p=game.p,b=game.boss;
+  $('name').textContent=hero().name+'   '+p.hp+' / '+p.maxHp;$('level').textContent='Nv. '+(s.level+1);
+  for(const [id,value] of [['life',p.hp/p.maxHp],['mind',p.mp/p.maxMp],['stamina',p.st/p.maxSt]])$(id).style.transform='scaleX('+value+')';
+  if($('wallet').dataset.n!==String(s.fragments)){$('wallet').innerHTML=wallet();$('wallet').dataset.n=s.fragments}
+  $('hurt').style.opacity=game.fade;
+  pad.nodes.heal.lastElementChild.textContent=p.flasks;
+  pad.nodes.lock.classList.toggle('locked',!!game.lock);
+  pad.nodes.rest.hidden=screen!=='editor'&&!game.graceNear;
+  $('boss').hidden=!b.engaged||!b.hp;
+  if(b.engaged){
+    $('boss').firstChild.textContent=b.name+(b.phase===2?' · II':'');
+    $('boss').querySelector('i').style.transform='scaleX('+b.hp/b.maxHp+')';
+  }
+  let list='';
+  function mark(a,h,body){
+    let [x,y,z]=cam.project([a.x,h,a.z]);
+    if(z>.1&&x>0&&x<1&&y>0&&y<1)list+='<div style="left:'+x*100+'%;top:'+y*100+'%;position:absolute">'+body+'</div>';
+  }
+  for(const e of game.enemies)if(e.hp){
+    if(e===game.lock)mark(e,1.36*e.scale,'<div id="reticle"></div>');
+    if(!e.boss&&(e.engaged||e===game.lock))mark(e,2.27,'<div class="foe life meter"><i style="width:'+e.hp/e.maxHp*100+'%"></i></div>');
+  }
+  for(const a of game.texts)mark(a,a.y+a.t*1.28,'<b class="number" style="color:'+a.color+';opacity:'+Math.min(1,(.84-a.t)*3)+'">'+a.text+'</b>');
+  if(list||$('foes').childNodes.length)$('foes').innerHTML=list;
+  let hint='';
+  if(opt.hints&&!game.over){
+    if(game.graceNear)hint='Toque em Graça para descansar e evoluir';
+    else if(game.lock?.act==='burst'&&!game.lock.hit)hint='Explosão · Afaste-se!';
+    else if(p.st<18)hint='Recupere vigor';
+    else if(p.hp<p.maxHp*.33&&p.flasks)hint='Use o frasco para recuperar vida';
+    else if(!game.lock&&!game.boss.engaged)hint='Enfrente '+game.w.boss.split(' —')[0];
+  }
+  $('hint').textContent=screen==='editor'?'':hint;
+}
+function draw(dt){
+  const playing=screen==='play';
+  if(playing){
+    acc+=Math.min(.1,dt);
+    const input=pad.read();
+    while(acc>=1/60){game.tick(1/60,input);acc-=1/60}
+    if(game.over&&game.clock-overAt>1.83){open(game.over);return}
+    audio.battle=game.boss.engaged&&!game.over;
+  }else menuTime+=dt;
+  canvas.style.filter=opt.contrast?'contrast(1.14) brightness(1.09)':'';
+  const preview=!session&&screen!=='editor';
+  const cam=scene.render(game,preview?menuTime:game.clock,preview);
+  if(!hud.hidden)updateHUD(cam);
+}
+function frame(t){
+  const active=screen==='play',fps=active?opt.limit:30;
+  if(t-frameAt>=1000/fps-1.5){
+    frameAt=t;
+    const dt=prevTime?(t-prevTime)/1000:0;prevTime=t;
+    if(active){
+      slow=dt>.041?slow+1:0;fast=dt<.035?fast+1:0;
+      if(slow>28&&res>.68){res=Math.max(.68,res-.13);slow=0;resize()}
+      if(fast>275&&res<1){res=Math.min(1,res+.08);fast=0;resize()}
+    }
+    draw(dt);
+  }
+  requestAnimationFrame(frame);
+}
+function suspend(){
+  if(screen==='play'&&!game.over)open('pause');
+  persist();pad.clear();audio.ctx?.suspend().catch(()=>{});
+}
+addEventListener('resize',resize);
+addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('pointerdown',()=>audio.unlock(),{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else prevTime=0});
+addEventListener('blur',()=>{if(screen==='play'&&!game.over)open('pause');pad?.clear()});
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();suspend();toast('Restaurando gráficos…')});
+canvas.addEventListener('webglcontextrestored',()=>location.reload());
+try{
+  game=new Game(s,opt,emit);
+  pad=controls(opt,()=>screen,action,(x,y)=>game.aim(x,y),delta=>scene.turn+=delta);
+  resize();scene=new Scene(canvas);open('lobby');
+  $('splash').hidden=true;requestAnimationFrame(frame);
+}catch(error){
+  $('splash').style.cssText='font:16px system-ui;padding:10%;letter-spacing:normal';
+  $('splash').textContent='Não foi possível abrir Celestria. '+error.message;
+  console.error(error);
+}

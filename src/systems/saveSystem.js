@@ -1,36 +1,22 @@
-const SAVE_KEY = 'morvathis_celestria_save_v1';
-
-const defaultSave = {
-  characterId: 'vandaya',
-  regionId: 'barok',
-  fragments: 0,
-  droppedFragments: null, // { amount, regionId, x, z }
-  flasks: 3,
-  maxFlasks: 3,
-  defeatedBosses: [],
-  litGraces: ['barok_coast'],
-  questFlags: { metZimmer: false }
-};
-
-export function loadSave() {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return structuredClone(defaultSave);
-    return { ...structuredClone(defaultSave), ...JSON.parse(raw) };
-  } catch {
-    return structuredClone(defaultSave);
-  }
+import {fresh,preferences} from '../game.js';
+const KEY='celestria.android.v2';
+export function loadSave(){
+  const s=fresh(),opt=preferences();
+  try{
+    const data=JSON.parse(localStorage.getItem(KEY));
+    if(data?.s&&data?.opt){
+      Object.assign(s,data.s);Object.assign(opt,data.opt);
+    }else{
+      const old=JSON.parse(localStorage.getItem('morvathis_celestria_save_v1'));
+      if(old){
+        s.fragments=Number(old.fragments)||0;
+        if(['vandaya','zimmer','prolok','krammus'].includes(old.characterId))s.characterId=old.characterId;
+      }
+    }
+  }catch{ return {s:fresh(),opt:preferences()} }
+  return {s,opt};
 }
-
-export function writeSave(data) {
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
-  } catch (err) {
-    console.warn('Falha ao salvar progresso:', err);
-  }
-}
-
-export function resetSave() {
-  localStorage.removeItem(SAVE_KEY);
-  return structuredClone(defaultSave);
+export function writeSave(s,opt){
+  try{localStorage.setItem(KEY,JSON.stringify({s,opt}));return true}
+  catch{return false}
 }
