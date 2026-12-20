@@ -124,6 +124,7 @@ function content(){
 }
 function open(to){
   const last=screen;
+  if(last==='editor')persist();
   if(to==='travel'||to==='help')previous=last;
   if(to==='lobby'){session=false;scene.turn=0;game.spawn();scene.load(game)}
   screen=to;pad.clear();
