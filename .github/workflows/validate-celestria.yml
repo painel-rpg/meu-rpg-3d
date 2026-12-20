@@ -28,20 +28,14 @@ jobs:
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;35.0.0" "platforms;android-35"
           fi
           bash android/build.sh
-      - name: Give the runner user access to KVM
-        run: sudo setfacl -m "u:$(whoami):rw" /dev/kvm
-      - name: Launch Android and check the lobby
-        uses: reactivecircus/android-emulator-runner@v2
+      - uses: actions/upload-artifact@v4
         with:
-          api-level: 34
-          arch: x86_64
-          target: google_apis
-          profile: pixel_5
-          disable-animations: true
-          script: |
-            adb install build/Eclipse-de-Celestria.apk
-            adb shell am start -W -n com.painelrpg.eclipse/.MainActivity
-            python tests/android_smoke.py
+          name: Eclipse-de-Celestria-Android
+          path: build/Eclipse-de-Celestria.apk
+          retention-days: 30
+      - name: Install and play on a clean Android emulator
+        timeout-minutes: 8
+        run: bash tests/emulator.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -49,5 +43,5 @@ jobs:
           path: |
             *.png
             *.xml
-            build/Eclipse-de-Celestria.apk
+            *.log
           retention-days: 7

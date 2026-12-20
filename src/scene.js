@@ -124,6 +124,15 @@ export class Scene{
       glow(fx,p,(1-u)*.215,shade(0xffbb38,.63));
     }
     if(!preview){
+      if(!g.s.read.includes(w.i)){
+        const o=w.relic,h=1.38+.15*sin(2*t),c=0xffecac;
+        glow(fx,[o.x,h,o.z],.85,shade(c,.55));
+        fx.at(tr(o.x,h,o.z,t),()=>{
+          fx.lathe(0,0,0,[[-.56,0],[0,.17],[.56,0]],c,7,4);
+          fx.at(tr(0,0,0,0,PI*.5),()=>fx.ring(0,0,0,.48,.018,c,7,24));
+        });
+        fx.ring(o.x,.023,o.z,.61,.024,c,7,28);
+      }
       if(g.s.lost?.region===g.s.region){
         const o=g.s.lost;
         fx.ring(o.x,.026,o.z,.42,.037,0x9cffff,7,27);

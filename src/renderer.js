@@ -158,7 +158,7 @@ void main(){
 
 export class Renderer{
   constructor(canvas){
-    const g=this.gl=canvas.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false});
+    const g=this.gl=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
     if(!g)throw Error('WebGL 2 indisponível. Atualize o Android System WebView.');
     const program=(vs,fs)=>{
       const p=g.createProgram();

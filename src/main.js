@@ -26,6 +26,7 @@ function emit(k,data){
   if(k==='note')return toast(data);
   if(k==='save')return persist();
   if(k==='rest')return open('grace');
+  if(k==='echo')return open('echo');
   if(k==='win'||k==='death'){overAt=game.clock;pad.clear()}
   if(opt.haptics&&navigator.vibrate&&['pain','hit','parry','win'].includes(k))navigator.vibrate(k==='hit'?14:43);
   audio.play(k);
@@ -60,7 +61,7 @@ function custom(){
     '<div class="group">'+heroes.map(c=>button('hero-'+c.id,c.name,'','option '+(c===a?'selected':''))).join('')+'</div>'+
     '<div class="row">'+button('helm-prev','‹','','square')+'<span>Elmo · '+helmets[p.style.helm]+'</span>'+button('helm-next','›','','square')+'</div>'+
     '<div class="line"><small>Capa</small>'+mantles.map((c,i)=>'<button aria-label="Capa '+(i+1)+'" data-go="dye-'+i+'" style="--dye:#'+(c??a.capeHex).toString(16).padStart(6,'0')+'" class="swatch '+(s.dye===i?'selected':'')+'"></button>').join('')+'</div>'+
-    '<p>Arraste o personagem para girar a armadura.</p><footer>'+back('lobby')+primary('start','Jogar','play')+'</footer></article>';
+    '<p>'+({cosmic:'Estrela · Atinge também os inimigos próximos.',rune:'Runa · Abala a postura do inimigo.',blood:'Sangue · Recupera 11 de vida por acerto.',spectral:'Espectro · Devolve 14 de vigor por acerto.'}[a.school])+'</p><footer>'+back('lobby')+primary('start','Jogar','play')+'</footer></article>';
 }
 function settings(){
   return panel('Configurações','Preferências',grid(button('editor','Editar HUD','hud')+button('help','Como jogar','book'))+
@@ -104,8 +105,9 @@ function content(){
       back(previous));
     case 'intro':return panel(game.w.place,'I &nbsp; / &nbsp; Barok',
       '<p>'+LORE_DIALOGUES.grace[0]+'</p><p>Avance com o analógico e derrote o Cavaleiro do Eclipse. Arraste a tela para girar a câmera.</p>'+
-      '<p>O arco vermelho anuncia o golpe. Role para escapar ou segure Defesa. Aproxime-se da chama dourada para descansar.</p>',
+      '<p>O arco vermelho anuncia o golpe. Role para escapar ou segure Defesa. Descanse junto à chama ou investigue o cristal dourado à direita.</p>',
       button('help','Como jogar','book')+primary('play','Entrar em Barok','play'));
+    case 'echo':return panel('Eco de '+game.w.witness,game.w.title+' · Memória '+s.read.length+' / 8','<p>“'+game.w.echo+'”</p><p><em>+65 Fragmentos Estelares</em></p>',primary('play','Prosseguir','gem'),'centered');
     case 'grace':return grace();
     case 'travel':return panel('Regiões','Selos rompidos · '+s.cleared.length+' / 8',grid(worlds.map((w,i)=>button('go-'+i,roman[i]+' · '+w.title,s.cleared.includes(i)?'gem':'','option '+(s.region===i?'selected':''),i>s.unlocked)).join(''))+
       '<p>Viajar reinicia os encontros da região e restaura vida, foco e frascos. Derrote o guardião para abrir o próximo caminho.</p>',back(previous));
@@ -209,7 +211,7 @@ function updateHUD(cam){
   if(list||$('foes').childNodes.length)$('foes').innerHTML=list;
   let hint='';
   if(opt.hints&&!game.over){
-    if(game.graceNear)hint='Toque em Graça para descansar e evoluir';
+    if(game.graceNear)hint=s.read.includes(s.region)?'Toque em Graça para descansar e evoluir':'Cristal dourado · Eco de '+game.w.witness+(s.region%2?' à esquerda':' à direita');
     else if(game.lock?.act==='burst'&&!game.lock.hit)hint='Explosão · Afaste-se!';
     else if(p.st<18)hint='Recupere vigor';
     else if(p.hp<p.maxHp*.33&&p.flasks)hint='Use o frasco para recuperar vida';
@@ -222,7 +224,7 @@ function draw(dt){
   if(playing){
     acc+=Math.min(.1,dt);
     const input=pad.read();
-    while(acc>=1/60){game.tick(1/60,input);acc-=1/60}
+    while(acc>=1/60&&screen==='play'){game.tick(1/60,input);acc-=1/60}
     if(game.over&&game.clock-overAt>1.83){open(game.over);return}
     audio.battle=game.boss.engaged&&!game.over;
   }else menuTime+=dt;
@@ -251,7 +253,7 @@ function suspend(){
 }
 addEventListener('celestria-back',()=>{
   if(screen==='travel'||screen==='help')open(previous);
-  else if(screen==='grace')open('play');
+  else if(screen==='grace'||screen==='echo')open('play');
   else if(screen==='reset')open('settings');
   else if(screen==='leave')open('pause');
   else if(screen==='intro')open('lobby');

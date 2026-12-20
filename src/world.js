@@ -1,6 +1,16 @@
 import {Mesh,PI,TAU,random,tr,add,mul,sin,cos,shade,polar,abs,max} from './geometry.js';
 import {REGIONS} from './lore/regions.js';
 
+const echoes=[
+  ['Cristhian','Encontrei a espada de Vandaya entre as cinzas. A lâmina ainda apontava para o céu. Quem mais senão Celestria teria guardado sua luz?'],
+  ['Borman','O rei mandou cortar a árvore que escondia o santuário. Ao amanhecer, cada machado havia criado raízes.'],
+  ['Brust','Passei quarenta noites nesta muralha. Na última, percebi que todas as ameias olhavam para dentro.'],
+  ['Bela','Segui as pegadas de minha irmã até o deserto. O vento apagou as dela primeiro. Agora, leva as minhas.'],
+  ['Truman','Desenhei o mapa do templo com os olhos cobertos. Foi a única vez que encontrei a saída.'],
+  ['Wivi','Os faróis não orientam os barcos desde o eclipse. Acendo as fogueiras para que o mar encontre a costa.'],
+  ['Maahara','Escutei, sob o gelo, as batidas de um coração. Cobri a superfície com meu manto. Hoje nasceu uma flor.'],
+  ['Zingas','Morvathis prometeu deter o tempo. Na praia sem ondas, entendi por que Celestria escolheu o movimento.']
+];
 const realms=[
   ['Campos de Cinza',REGIONS.barok.boss.name,0x182541,0xf8b692,0xff9d48,0x383744,0x842733,'Cinza alguma apagará o nome de quem acendeu a primeira estrela.'],
   ['Santuário das Raízes','Oráculo das Raízes',0x142938,0x8abbb3,0x9afecc,0x394842,0x21766b,'Nas raízes do velho santuário, o sangue da terra pulsa em verde.'],
@@ -13,7 +23,8 @@ const realms=[
 ];
 export const worlds=Object.values(REGIONS).map((r,i)=>{
   const [place,boss,zenith,haze,fire,rock,banner,verse]=realms[i];
-  return {...r,i,title:r.name.split(' —')[0],place,boss,zenith,haze,fire,rock,banner,verse};
+  const [witness,echo]=echoes[i];
+  return {...r,i,witness,echo,relic:{x:i%2?-8.25:8.25,z:6.1},title:r.name.split(' —')[0],place,boss,zenith,haze,fire,rock,banner,verse};
 });
 export const grace={x:-1.8,z:11.25},radius=15;
 export function scenery(w,detail=1){
@@ -71,7 +82,95 @@ export function scenery(w,detail=1){
     g.gem(x,-3,z,7,sand?3+rand()*4:2+rand()*4,6,stone,0,6);
   }
   // Three aisles, rose window, flanking pinnacles.
-  g.at(tr(-3,0,-26,-.1),()=>{
+  if(w.i===1){
+    // The inner grove. Each branch forks into amber leaf clusters.
+    const limb=(p,h,dir,n)=>{
+      let end=add(p,polar((n===5?.08:.63+rand()*.75)*h,dir,h));
+      g.beam(p,end,h*.22,h*.135,0x42272c,0,7);
+      if(n){
+        for(const s of [-1,1])limb(end,h*(.58+.14*rand()),dir+s*(.35+rand()*.96),n-1);
+      }else{
+        g.gem(...end,2.7,.94,2.45,rand()>.46?0x597752:0xabb457,0,7);
+        g.beam(end,add(end,[.13,-2-rand()*5,.12]),.079,0,0x78a454);
+        g.gem(end[0],end[1]-1,end[2],.14,.2,.14,w.fire,4);
+      }
+    };
+    limb([-2,-4,-25],8,.8,5);
+    for(let i=0;i<9;i++)g.beam([-2,3,-25],add([-2,-1,-25],polar(7,i*.7)),1,.24,0x42272c);
+  }
+  if(w.i===2){
+    for(const dir of [0,PI]){
+      g.at(tr(0,0,0,dir),()=>{
+        for(let i=-6;i<=6;i++){
+          const x=i*5;
+          g.box(x,2,-24,4.97,14,3,stone);
+          g.box(x,9,-24,5,1,3.5,light);
+          for(let j=-1;j<=1;j++)g.box(x+1.65*j,10,-23,.89,1.55,1.53,light);
+          if(i%3===0)tower(x,-21,-1,2.5,15,true);
+          else{
+            g.box(x,5,-22.3,1.95,6,.1,w.banner,9);
+            g.quad([x,7,-22],[x-.55,5,-22],[x,3,-22],[x+.55,5,-22],gold,1);
+          }
+        }
+        arch(0,6,-17,3.91,4,.69);
+      });
+    }
+  }
+  if(w.i===3){
+    for(let i=-1;i<=1;i++){
+      const x=i*19,z=-33+abs(i)*9,h=19-abs(i)*7;
+      g.lathe(x,-2,z,[[0,16],[h,1.38]],light,0,4,PI/4);
+      g.lathe(x,h-2,z,[[0,1.39],[2,0]],w.fire,4,4,PI/4);
+      for(let j=0;j<6;j++){
+        g.lathe(x,j*2,z,[[0,16-(j*2+2)/h*14.62+.15],[.28,16-(j*2+2.24)/h*14.62+.15]],gold,1,4,PI/4);
+      }
+    }
+  }
+  if(w.i===4){
+    for(let i=0;i<5;i++){
+      const r=7-i*.95,y=i*3.5;
+      g.lathe(-5,y,-26,[[-.9,r],[2.6,r]],w.banner,0,8);
+      g.lathe(-5,y,-26,[[2.56,r*1.44],[2.92,r*1.11],[4.2,r*.62]],black,1,8);
+      for(let j=0;j<8;j++){
+        let [x,,z]=polar(r,j*PI/4);
+        post(x-5,z-26,y,2.7,.17,gold);
+        g.gem(x*1.21-5,y+1.8,z*1.21-26,.269,.55,.269,0xff7165,4);
+        g.beam([x-5,y+3,z-26],[x*1.52-5,y+3.7,z*1.52-26],.25,0,gold,1);
+      }
+    }
+    spire(-5,-26,18,1.1,5,gold);
+  }
+  if(w.i===5){
+    for(const a of [3.28,1.78,-1.96,.12]){
+      const [x,,z]=polar(26,a);
+      const h=15+4*cos(a*2);
+      g.lathe(x,-3,z,[[0,3.8],[h,1.4],[h+.45,2.42],[h+1,2.43],[h+1.1,0]],marble,0,14);
+      g.gem(x,h-.54,z,1.14,1.76,1.14,w.fire,4);
+      spire(x,z,h+.89,2.53,4,black);
+      for(let j=0;j<8;j++){
+        const [px,,pz]=polar(1.81,j*PI/4);
+        post(x+px,z+pz,h-2,3,.12,black);
+      }
+    }
+  }
+  if(w.i===6){
+    for(let i=0;i<35;i++){
+      const x=(rand()-.5)*42,z=-24-rand()*9,h=5+rand()*13;
+      g.beam([x,-4,z],[x+rand()*7-3,h,z+rand()*4],2.44,0,i%3?0x779fd2:0xc1defc,1,5);
+    }
+    for(let i=-1;i<=1;i++)arch(i*12,3,-20,5.9,6,1,marble);
+  }
+  if(w.i===7){
+    for(let i=0;i<20;i++){
+      let a=i*TAU/20;
+      g.at(tr(...polar(23,a),a),()=>{
+        const h=4+rand()*12;
+        g.lathe(0,0,0,[[h-4,0],[h,1.21],[h+5,1.08],[h+7,0]],black,0,5);
+        g.gem(0,h+1.4,-1,.21,2.31,.15,w.fire,4,5);
+      });
+    }
+  }
+  if(w.i===0||w.i===7)g.at(tr(-5,0,-26,-.1),()=>{
     g.box(0,3,0,11,15,4,black);
     for(let side of [-1,1]){
       tower(5.3*side,0,-2,1.7,16+side*2,true);

@@ -45,7 +45,7 @@ export class Game{
   }
   spawn(){
     const s=this.s,w=this.w=worlds[s.region],hero=CHARACTERS[s.characterId];
-    this.magic=MAGIC_SCHOOLS[hero.school];
+    this.school=hero.school;this.magic=MAGIC_SCHOOLS[this.school];
     this.p=actor(0,11.75,1,costume(s.characterId,s.helm,s.dye),hero.hp+14*s.vigor,0);
     const p=this.p;
     p.yaw=0;p.mp=p.maxMp=hero.fp+11*s.spirit;p.st=p.maxSt=hero.stamina+4*s.vigor;
@@ -249,6 +249,9 @@ export class Game{
       this.s.fragments+=this.s.lost.amount;this.s.lost=null;
       this.emit('save');this.emit('note','Fragmentos recuperados');this.emit('up');this.burst(p,0xffcb65);
     }
+    if(!this.s.read.includes(this.w.i)&&dist(this.p,this.w.relic)<1.65){
+      this.s.read.push(this.w.i);this.s.fragments+=65;this.emit('save');this.emit('up');this.emit('echo');
+    }
     return moving;
   }
   ai(e,dt){
@@ -315,7 +318,15 @@ export class Game{
       const mine=o.owner===this.p;
       move(o,o.yaw,dt*(mine?16:5.9));o.life-=dt;
       for(const e of mine?this.enemies:[this.p])if(e.hp>0&&dist(o,e)<e.scale*.57+.21){
-        this.damage(e,mine?this.magic.power+this.s.spirit*6:13+this.w.i*2,mine?25:0,o.owner);
+        this.damage(e,mine?this.magic.power+this.s.spirit*6:13+this.w.i*2,mine?(this.school==='rune'?47:25):0,o.owner);
+        if(mine){
+          const p=this.p;
+          if(this.school==='blood')p.hp=min(p.maxHp,p.hp+11);
+          if(this.school==='spectral')p.st=min(p.maxSt,p.st+14);
+          if(this.school==='cosmic')for(const other of this.enemies){
+            if(other!==e&&dist(e,other)<3.1&&other.hp>0)this.damage(other,18,12);
+          }
+        }
         this.burst(o,o.color);o.life=0;break;
       }
     }

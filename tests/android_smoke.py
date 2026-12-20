@@ -21,7 +21,7 @@ def screen(name):
         key=(item.get('text') or item.get('content-desc') or '').lower()
         if key:
             x,y,u,v=map(int,re.findall(r'\d+',item.get('bounds')))
-            items[key]=((x+u)//2,(y+v)//2)
+            items.setdefault(key,((x+u)//2,(y+v)//2))
     print(name, sorted(items), flush=True)
     return items
 
@@ -29,11 +29,16 @@ def tap(items,key):
     coord=next((v for k,v in items.items() if key in k),None)
     assert coord, key+" not found"
     adb("shell","input","tap",*coord)
-    time.sleep(2)
+    time.sleep(3)
 
 time.sleep(13)
 adb("shell","pidof","com.painelrpg.eclipse")
-tap(screen('lobby'),'começar')
+items=screen('inicio')
+if 'got it' in items:
+    tap(items,'got it')
+    time.sleep(6)
+items=screen('lobby')
+tap(items,'começar')
 tap(screen('intro'),'entrar em barok')
 time.sleep(2)
 pad=screen('barok')
