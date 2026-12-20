@@ -136,7 +136,7 @@ function open(to){
   if(to==='play'){session=true;s.started=true;persist();pad.arrange();if(last==='intro'||last==='lobby')toast(game.w.title+'  ·  '+game.w.place,2.5)}
   audio.battle=to==='play'&&game.boss.engaged;
   if(to!=='play')$('hurt').style.opacity=0;
-  if(to==='lobby'||to==='custom'||to==='play')draw(0);
+  if(to==='lobby'||to==='custom'||to==='play'||to==='editor')draw(0);
 }
 function depart(i){
   s.region=i;game.spawn();scene.load(game);overAt=-1;persist();open('play');toast(game.w.title+'  ·  '+game.w.place,2.6);
@@ -161,7 +161,7 @@ function navigate(key){
   }
   if(['toggle','detail','fps','up'].includes(cmd)){
     if(cmd==='toggle')opt[val]=1-opt[val];
-    if(cmd==='detail'){opt.detail=+val;res=1;resize();scene.load(game)}
+    if(cmd==='detail'){opt.detail=+val;res=1;resize();scene.load(game);draw(0)}
     if(cmd==='fps')opt.limit=+val;
     if(cmd==='up')game.upgrade(val);
     persist();menu.innerHTML=content();return;
@@ -235,13 +235,17 @@ function draw(dt){
   if(!hud.hidden)updateHUD(cam);
 }
 function frame(t){
-  const active=screen==='play',fps=active?opt.limit:30;
+  const active=screen==='play',fps=active?opt.limit:24;
+  // Static overlays keep the last composed frame without rendering the world again.
+  if(!['play','lobby','custom'].includes(screen)){
+    prevTime=t;requestAnimationFrame(frame);return;
+  }
   if(t-frameAt>=1000/fps-1.5){
     frameAt=t;
     const dt=prevTime?(t-prevTime)/1000:0;prevTime=t;
-    if(active){
-      slow=dt>.041?slow+1:0;fast=dt<.035?fast+1:0;
-      if(slow>28&&res>.68){res=Math.max(.68,res-.13);slow=0;resize()}
+    if(active||screen==='lobby'){
+      slow=dt>(active?.041:.068)?slow+1:0;fast=dt<.035?fast+1:0;
+      if(slow>12&&res>.68){res=Math.max(.68,res-.13);slow=0;resize()}
       if(fast>275&&res<1){res=Math.min(1,res+.08);fast=0;resize()}
     }
     draw(dt);
@@ -261,7 +265,7 @@ addEventListener('celestria-back',()=>{
   else action('pause');
 });
 addEventListener('celestria-pause',suspend);
-addEventListener('resize',resize);
+addEventListener('resize',()=>{resize();if(scene)draw(0)});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('pointerdown',()=>audio.unlock(),{passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)suspend();else prevTime=0});
