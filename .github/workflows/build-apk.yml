@@ -36,7 +36,7 @@ jobs:
       - name: Install Android build dependencies
         run: |
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          "$SDKMANAGER" "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
 
       - name: Install Godot 4.4
         run: |
@@ -69,9 +69,10 @@ jobs:
           ls -lah "$HOME/.local/share/godot/export_templates/4.4.stable/"
           test -s "$HOME/.local/share/godot/export_templates/4.4.stable/android_debug.apk"
           test -s "$HOME/.local/share/godot/export_templates/4.4.stable/android_release.apk"
-          test -d "$ANDROID_HOME/platforms/android-35"
-          test -d "$ANDROID_HOME/build-tools/35.0.0"
-          test -d "$ANDROID_HOME/ndk/27.2.12479018"
+          test -d "$ANDROID_HOME/platforms/android-34"
+          test -d "$ANDROID_HOME/build-tools/34.0.0"
+          test -d "$ANDROID_HOME/cmake/3.10.2.4988404"
+          test -d "$ANDROID_HOME/ndk/23.2.8568313"
           test -f "$HOME/.android/debug.keystore"
 
       - name: Export installable debug APK
