@@ -68,6 +68,8 @@ func _build_body() -> void:
 func _physics_process(delta: float) -> void:
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     boss_attack_cooldown = maxf(0.0, boss_attack_cooldown - delta)
+    if not is_boss and dodge_time <= 0.0:
+        stamina = minf(110.0, stamina + 16.0 * delta)
     if dodge_time > 0.0:
         dodge_time -= delta
         invulnerable = true
@@ -117,6 +119,8 @@ func dodge() -> void:
     stamina -= 24.0
     dodge_time = 0.34
     var push := -global_transform.basis.z
+    if move_input.length() > 0.1:
+        push = Vector3(move_input.x, 0.0, move_input.y).normalized()
     velocity.x = push.x * 12.0
     velocity.z = push.z * 12.0
 
