@@ -64,10 +64,21 @@ jobs:
         run: |
           godot --headless --editor --path godot --quit
 
+      - name: Verify Android export prerequisites
+        run: |
+          ls -lah "$HOME/.local/share/godot/export_templates/4.4.stable/"
+          test -s "$HOME/.local/share/godot/export_templates/4.4.stable/android_debug.apk"
+          test -s "$HOME/.local/share/godot/export_templates/4.4.stable/android_release.apk"
+          test -d "$ANDROID_HOME/platforms/android-35"
+          test -d "$ANDROID_HOME/build-tools/35.0.0"
+          test -d "$ANDROID_HOME/ndk/27.2.12479018"
+          test -f "$HOME/.android/debug.keystore"
+
       - name: Export installable debug APK
         run: |
           mkdir -p godot/build
-          godot --headless --path godot --export-debug "Android" godot/build/Eclipse-de-Celestria-Barok.apk
+          set -o pipefail
+          godot --headless --verbose --path godot --export-debug "Android" godot/build/Eclipse-de-Celestria-Barok.apk 2>&1 | tee godot-export.log
 
       - name: Verify APK output
         run: |
