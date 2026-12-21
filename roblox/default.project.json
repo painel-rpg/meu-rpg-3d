@@ -1,0 +1,45 @@
+{
+  "name": "TestePortal",
+  "tree": {
+    "$className": "DataModel",
+    "Workspace": {
+      "$className": "Workspace",
+      "Portal": {
+        "$path": "src/Portal.server.lua"
+      },
+      "Inicio": {
+        "$className": "SpawnLocation",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            10,
+            1,
+            10
+          ],
+          "Position": [
+            0,
+            0,
+            0
+          ],
+          "Neutral": true
+        }
+      },
+      "Base": {
+        "$className": "Part",
+        "$properties": {
+          "Anchored": true,
+          "Size": [
+            100,
+            1,
+            100
+          ],
+          "Position": [
+            0,
+            -1,
+            0
+          ]
+        }
+      }
+    }
+  }
+}
